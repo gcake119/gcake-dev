@@ -37,7 +37,7 @@ test('PR CI validates the candidate without deployment credentials or production
 test('manual Secret acceptance isolates environment credentials and excludes every publication job',async()=>{
  const w=YAML.parse(await fs.readFile('.github/workflows/deploy-pages.yml','utf8'));
  assert.equal(w.on.workflow_dispatch.inputs.mode.default,'deploy');
- assert.deepEqual(w.on.workflow_dispatch.inputs.mode.options,['deploy','secret-check']);
+ assert.deepEqual(w.on.workflow_dispatch.inputs.mode.options,['deploy','republish-blog-domain','secret-check']);
  const pre=w.jobs['secret-check-preflight'], probe=w.jobs['secret-check'];
  assert.ok(pre&&probe,'Independent Secret acceptance jobs required');
  assert.equal(pre.environment,undefined);
@@ -53,6 +53,35 @@ test('manual Secret acceptance isolates environment credentials and excludes eve
  assert.match(auth.uses,/create-github-app-token@[a-f0-9]{40}$/);
  assert.doesNotMatch(JSON.stringify(probe),/checkout@|pnpm|editorial:release|release-orchestrate|deploy-pages@|wrangler|sendMessage|git push/);
  for(const name of ['build','deploy'])assert.match(w.jobs[name].if,/inputs.mode != 'secret-check'/,name);
+});
+test('manual blog republication rejects a changed main or a different content source', async () => {
+ const workflow = YAML.parse(await fs.readFile('.github/workflows/deploy-pages.yml', 'utf8'));
+ const gate = workflow.jobs.deploy.steps[0];
+ const main = 'b'.repeat(40);
+ const published = workflow.env.BLOG_DEPLOYMENT_SHA;
+ const directory = await fs.mkdtemp(join(tmpdir(), 'gcake-blog-deploy-'));
+ try {
+  await fs.writeFile(join(directory, 'gh'), '#!/bin/sh\nprintf "%s\\n" "$CURRENT_SHA"\n', { mode: 0o700 });
+  const run = (overrides: Record<string, string> = {}) => spawnSync('/bin/bash', ['-e', '-c', gate.run], {
+   env: {
+    PATH: directory + ':' + process.env.PATH,
+    REPOSITORY: 'gcake119/gcake-dev',
+    MODE: 'republish-blog-domain',
+    GITHUB_SHA: main,
+    CURRENT_SHA: main,
+    BLOG_DEPLOYMENT_SHA: published,
+    SOURCE_REVISION: published,
+    ...overrides,
+   },
+  }).status;
+  assert.equal(run(), 0);
+  assert.notEqual(run({ CURRENT_SHA: 'c'.repeat(40) }), 0);
+  assert.notEqual(run({ SOURCE_REVISION: main }), 0);
+  assert.equal(run({ MODE: 'deploy', SOURCE_REVISION: main }), 0);
+  assert.notEqual(run({ MODE: 'deploy' }), 0);
+ } finally {
+  await fs.rm(directory, { recursive: true, force: true });
+ }
 });
 test('Secret acceptance preflight rejects SHA drift and enabled gates before Secret access',async()=>{
  const w=YAML.parse(await fs.readFile('.github/workflows/deploy-pages.yml','utf8'));
