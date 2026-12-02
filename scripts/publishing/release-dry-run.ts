@@ -140,8 +140,7 @@ const server = createServer(async (req, res) => {
       res.end(JSON.stringify({ok:true,result:{message_id:mockMessages.length}}));return;
     }
     const url=new URL(req.url??'/', 'http://127.0.0.1');
-    if(!url.pathname.startsWith('/gcake-dev/')) throw new Error('outside static base');
-    const relative=url.pathname.slice('/gcake-dev/'.length)+(url.pathname.endsWith('/')?'index.html':'');
+    const relative=url.pathname.slice(1)+(url.pathname.endsWith('/')?'index.html':'');
     const path=resolve(dir,'dist',relative);
     if(!path.startsWith(join(dir,'dist')+'/')) throw new Error('outside dist');
     const bytes = await readFile(path);
@@ -156,11 +155,11 @@ const server = createServer(async (req, res) => {
 });
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const address = server.address() as { port: number };
-const site='http://127.0.0.1:'+address.port+'/gcake-dev/';
+const site='http://127.0.0.1:'+address.port+'/';
 const config=join(dir,'astro.config.mjs');
-await writeFile(config,(await readFile(config,'utf8')).replace("site: 'https://gcake119.github.io'",`site: 'http://127.0.0.1:${address.port}'`));
+await writeFile(config,(await readFile(config,'utf8')).replace("site: 'https://blog.gcake119.com'",`site: 'http://127.0.0.1:${address.port}'`));
 const siteFile=join(dir,'src/data/site.ts');
-await writeFile(siteFile,(await readFile(siteFile,'utf8')).replace("url: 'https://gcake119.github.io/gcake-dev'",`url: '${site.slice(0,-1)}'`));
+await writeFile(siteFile,(await readFile(siteFile,'utf8')).replace("url: 'https://blog.gcake119.com'",`url: '${site.slice(0,-1)}'`));
 const exec=promisify(execFile);
 const build=()=>exec('pnpm',['build'],{cwd:dir,maxBuffer:4*1024*1024});
 const python=(...args:string[])=>exec('python3',[join(dir,'scripts/hermes/rss_monitor.py'),'--site',site,...args],{

@@ -11,7 +11,7 @@ import type {ScheduleEnvelope} from './substack-schedule-handoff';
 import {expectedContent,contentFingerprint} from './substack-schedule';
 import type {ScheduledSource} from './scheduled-source';
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
-const source:ScheduledSource={slug:'trial',sourcePath:'src/content/posts/trial.md',sourceCommit:'a'.repeat(40),sourceRevision:'sha256:'+'b'.repeat(64),article:{slug:'trial',sourceRevision:'sha256:'+'b'.repeat(64),title:'Original',body:'## Body\n\nComplete.',canonicalUrl:'https://gcake119.github.io/gcake-dev/posts/trial/',assets:[]}};
+const source:ScheduledSource={slug:'trial',sourcePath:'src/content/posts/trial.md',sourceCommit:'a'.repeat(40),sourceRevision:'sha256:'+'b'.repeat(64),article:{slug:'trial',sourceRevision:'sha256:'+'b'.repeat(64),title:'Original',body:'## Body\n\nComplete.',canonicalUrl:'https://blog.gcake119.com/posts/trial/',assets:[]}};
 const lists=(draft:string[]=[],scheduled:string[]=[])=>({schemaVersion:1,lists:[{state:'draft',label:'草稿 '+draft.length,selected:true,loading:false,nextEnabled:false,rows:draft.map(id=>({href:'/publish/post/'+id,text:'Original'}))},{state:'scheduled',label:'已排程 '+scheduled.length,selected:true,loading:false,nextEnabled:false,rows:scheduled.map(id=>({href:'/publish/post/'+id,text:'Original'}))},{state:'published',label:'已發佈 0',selected:true,loading:false,nextEnabled:false,rows:[]}]});
 function policy(base:string):AutoSchedulePolicy{return {policyVersion:AUTO_SCHEDULE_POLICY,enabled:true,writeEnabled:true,origin:'https://gcakedev.substack.com',repository:'gcake119/gcake-dev',branch:'main',timeZone:'Asia/Taipei',audience:'everyone',email:true,appInbox:true,expiresAt:new Date(Date.now()+86400000).toISOString(),executor:process.execPath,browserName:'chrome',evidenceDirectory:base+'/evidence',qualificationRef:base+'/qualification.json',authorizationRef:base+'/authorization.json',maxArticles:2,timeoutMs:1000,maxRoundMs:5000};}
 async function fixture(action:ScheduleExchangeRequest['action']='schedule-read'){
@@ -66,7 +66,7 @@ for(const failure of ['timeout','poll-error'])test('executor termination precede
  assert.equal(stopped,true,'the next writer must never start while the previous executor is still alive');await assert.rejects(fs.access(f.base+'/reply.json'));
 }finally{await execution;await f.cleanup();}});
 for(const [action,drift] of [['schedule-read','none'],['schedule-create','none'],['schedule-update','none'],['schedule-arm','none'],['schedule-create','bytes'],['schedule-create','unloaded']] as const)test('original PNG verification during '+action+': '+drift,async()=>{const f=await fixture(action);try{
- const bytes=Buffer.from([137,80,78,71,13,10,26,10,1,2,3]),original='https://gcake119.github.io/gcake-dev/images/trial.png',hosted='https://substack-post-media.s3.amazonaws.com/public/images/trial.png';
+ const bytes=Buffer.from([137,80,78,71,13,10,26,10,1,2,3]),original='https://blog.gcake119.com/images/trial.png',hosted='https://substack-post-media.s3.amazonaws.com/public/images/trial.png';
  const fetcher=(async()=>new Response(bytes,{headers:{'content-type':'image/png'}})) as typeof fetch;
  const imageSource=await prepareDraftSource({...source,article:{...source.article,body:'## Body\n\nComplete.\n\n![Original image]('+original+')'}},fetcher);
  f.r.article=imageSource.article;f.envelope.sourceRevision=imageSource.sourceRevision;f.envelope.scopeDigest=sha(JSON.stringify(f.r));await fs.writeFile(f.request,JSON.stringify(f.envelope));

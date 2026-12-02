@@ -3,7 +3,7 @@ import test from 'node:test';
 import { DistributionCoordinator } from '../../apps/admin-worker/src/distribution-coordinator';
 import { InMemoryPublicationRepository } from '../../apps/admin-worker/src/publication-operations';
 
-const publication = { slug: 'demo', title: 'Demo', body: 'Hello', canonicalUrl: 'https://gcake119.github.io/gcake-dev/posts/demo/', publishedAt: '2026-09-28T00:00:00Z', sourceRevision: 'revision-1', assets: [], distributionMode: 'full' as const };
+const publication = { slug: 'demo', title: 'Demo', body: 'Hello', canonicalUrl: 'https://blog.gcake119.com/posts/demo/', publishedAt: '2026-09-28T00:00:00Z', sourceRevision: 'revision-1', assets: [], distributionMode: 'full' as const };
 test('shared workflow denies missing/stale approval before calling either provider', async () => {
   const repository = new InMemoryPublicationRepository();
   let writes = 0;

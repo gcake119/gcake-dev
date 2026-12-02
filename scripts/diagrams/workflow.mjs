@@ -130,7 +130,7 @@ async function articleReferences(root, outputs, base) {
     } catch (error) { throw new Error(`${file}: ${error.message}`, { cause: error }); }
   }
 }
-export async function check(root, built = false, base = '/gcake-dev') {
+export async function check(root, built = false, base = '') {
   const sources = await files(root, sourceDir, /\.mmd$/);
   const outputs = await files(root, outputDir, /\.svg$/);
   const receipts = await manifest(root);

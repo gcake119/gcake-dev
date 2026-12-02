@@ -15,7 +15,7 @@ topics:
 
 這套做法結合規格驅動開發（SDD）與測試驅動開發（TDD）。這篇整理我目前採用的架構：**Spectra 管規格與任務，lean-tdd 管測試優先的小循環，設計技能各自負責選定的階段；pstack 與多 Agent 派工依需求加入。**
 
-> 這是持續迭代後，整理於 2026-10-23 的近期版本。文中的觸發範圍與授權限制包含我的本機適配，不代表各套件安裝後的原始預設。UI 的詳細分工另見[〈AI UI 五階段工作流〉](/gcake-dev/posts/ai-ui-five-stage-workflow/)。
+> 這是持續迭代後，整理於 2026-10-23 的近期版本。文中的觸發範圍與授權限制包含我的本機適配，不代表各套件安裝後的原始預設。UI 的詳細分工另見[〈AI UI 五階段工作流〉](/posts/ai-ui-five-stage-workflow/)。
 
 ## 先分清楚 Skill、MCP 與 Agent
 
@@ -48,9 +48,9 @@ topics:
 
 下圖把工作分成四層：理解與決策、規格與設計、實作與驗證、授權與交付。每層都標示技能責任與階段產出；pstack 放在跨階段的選用協調層，不佔一個必經步驟。前三層依任務推進，交付層則按本次授權分別選擇，不表示一定要依序封存、發布再清理。
 
-![AI Agent 協作開發流程：Spectra 規格、Gherkin、單一設計主責、TDD、驗證與授權交付](/gcake-dev/images/ai-workflows-20261023/ai-agent-workflow.png)
+![AI Agent 協作開發流程：Spectra 規格、Gherkin、單一設計主責、TDD、驗證與授權交付](/images/ai-workflows-20261023/ai-agent-workflow.png)
 
-[流程圖 SVG 原檔](/gcake-dev/images/ai-workflows-20261023/ai-agent-workflow.svg)
+[流程圖 SVG 原檔](/images/ai-workflows-20261023/ai-agent-workflow.svg)
 
 pstack 與派工不另外排成兩個必經階段。它們改變的是「如何協調工作」，規格、驗收條件與必要檢查仍沿用同一份基準。
 
@@ -166,7 +166,7 @@ TDD 使用既有 lean-tdd，UI 沿用已核准設計，不另開完整流程。
 
 UI 並不是每個功能都要重新設計。既有表單修正通常直接沿用元件與 tokens；全新頁面沒有方向，才需要視覺探索。
 
-我的原則是每個階段一個主責：Product Design 可以負責視覺方案與選定來源的原型；Impeccable 負責既有 UI 的局部改善；Hallmark 是明確選用的品牌視覺方案；UI/UX Pro Max 只補具體的參考缺口。詳細選擇方式放在[另一篇 UI 工作流](/gcake-dev/posts/ai-ui-five-stage-workflow/)。
+我的原則是每個階段一個主責：Product Design 可以負責視覺方案與選定來源的原型；Impeccable 負責既有 UI 的局部改善；Hallmark 是明確選用的品牌視覺方案；UI/UX Pro Max 只補具體的參考缺口。詳細選擇方式放在[另一篇 UI 工作流](/posts/ai-ui-five-stage-workflow/)。
 
 若明確選擇透過 OpenDesign Cloud 完成設計交付，才使用 `open-design-delivery`。它需要對應服務可用，並保存明確核准的設計來源與版本，再交給 Local Codex 實作及驗證。其他流程已經核准的設計，不需要為了補一個步驟而重做一次。
 

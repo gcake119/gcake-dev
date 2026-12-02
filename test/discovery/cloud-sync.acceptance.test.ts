@@ -5,12 +5,12 @@ import { readFile } from 'node:fs/promises';
 import { synchronizeIndex } from '../../apps/search-worker/src/sync';
 import { buildPublicDiscovery } from '../../src/lib/discovery/build';
 import type { SearchPolicy } from '../../apps/search-worker/src/service';
-const source={source:'local',id:'sync',title:'流程自動化',href:'/gcake-dev/posts/sync/',canonicalUrl:'https://gcake119.github.io/gcake-dev/posts/sync/',status:'published',topics:[],html:'<p>新的公開文章說明流程自動化。</p>'};
-const corpus=()=>buildPublicDiscovery([source],{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'fixture',snapshotDigest:'fixture'});
+const source={source:'local',id:'sync',title:'流程自動化',href:'/posts/sync/',canonicalUrl:'https://blog.gcake119.com/posts/sync/',status:'published',topics:[],html:'<p>新的公開文章說明流程自動化。</p>'};
+const corpus=()=>buildPublicDiscovery([source],{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'fixture',snapshotDigest:'fixture'});
 async function setup(count=1){
  const sql=new DatabaseSync(':memory:');for(const n of ['0001_admission','0002_policy','0003_index_sync','0004_sync_receipt_retention','0005_vector_proofs'])sql.exec(await readFile(new URL(`../../apps/search-worker/migrations/${n}.sql`,import.meta.url),'utf8'));
  const db={prepare(q:string){const st=sql.prepare(q);let args:any[]=[];const bound={bind(...a:any[]){args=a;return bound;},async first<T>(){return(st.get(...args)??null) as T|null;},async all<T>(){return{results:st.all(...args) as T[]};},async run(){return st.run(...args);}};return bound;},async batch(st:any[]){sql.exec('BEGIN');try{const r=[];for(const x of st)r.push(await x.run());sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}}};
- const c=count===1?corpus():buildPublicDiscovery(Array.from({length:count},(_,i)=>({...source,id:`sync-${i}`,href:`/gcake-dev/posts/sync-${i}/`})),{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'fixture',snapshotDigest:'fixture'});let current=c;const p:SearchPolicy={enabled:true,activeCorpusId:'old',model:'@cf/baai/bge-m3',modelConfig:'cloudflare:@cf/baai/bge-m3:plain:1024:cosine:bytes4096:v1',dimensions:1024,format:'plain',inputLimit:4096,syncCapacity:{validUntil:new Date(Date.now()+86400000).toISOString(),otherDimensions:0},billing:{model:'@cf/baai/bge-m3',id:'fixture',validUntil:new Date(Date.now()+86400000).toISOString(),rate:1075/1e6,freeVerified:true,noChargeBoundary:true,account:'979a3735f8dfa269e7474135f348cfdf',providerResetVerified:true,windowId:new Date().toISOString().slice(0,10),renewal:'verified-workers-free-utc',services:['embedding','vector-query','vector-storage','worker','admission']},limits:{requests:500,tokens:2000000,units:8000,vectorQueries:500,storage:4000000,worker:10000,admission:80000},paidOverage:0,throttleSecret:'fixture',qualityVerified:true,providerInputVerified:true};
+ const c=count===1?corpus():buildPublicDiscovery(Array.from({length:count},(_,i)=>({...source,id:`sync-${i}`,href:`/posts/sync-${i}/`})),{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'fixture',snapshotDigest:'fixture'});let current=c;const p:SearchPolicy={enabled:true,activeCorpusId:'old',model:'@cf/baai/bge-m3',modelConfig:'cloudflare:@cf/baai/bge-m3:plain:1024:cosine:bytes4096:v1',dimensions:1024,format:'plain',inputLimit:4096,syncCapacity:{validUntil:new Date(Date.now()+86400000).toISOString(),otherDimensions:0},billing:{model:'@cf/baai/bge-m3',id:'fixture',validUntil:new Date(Date.now()+86400000).toISOString(),rate:1075/1e6,freeVerified:true,noChargeBoundary:true,account:'979a3735f8dfa269e7474135f348cfdf',providerResetVerified:true,windowId:new Date().toISOString().slice(0,10),renewal:'verified-workers-free-utc',services:['embedding','vector-query','vector-storage','worker','admission']},limits:{requests:500,tokens:2000000,units:8000,vectorQueries:500,storage:4000000,worker:10000,admission:80000},paidOverage:0,throttleSecret:'fixture',qualityVerified:true,providerInputVerified:true};
  const save=()=>sql.prepare("INSERT OR REPLACE INTO discovery_policy VALUES ('active',?)").run(JSON.stringify(p));save();let ai=0,writes=0,failAI=false,hidden=false;const vectors=new Map<string,any>();
  const env={INDEX_SYNC_ENABLED:'true',SEMANTIC_ENABLED:'true',THROTTLE_SECRET:'fixture',DISCOVERY_DB:db,AI:{async run(model:string,input:{text:string[]}){assert.equal(model,'@cf/baai/bge-m3');assert.ok(sql.prepare('SELECT count(*) n FROM discovery_reservations WHERE tokens>0').get()!.n);ai++;if(failAI)throw Error('unknown');return{data:input.text.map(()=>Array(1024).fill(1))};}},VECTOR_INDEX:{async describe(){return{vectorCount:vectors.size,dimensions:1024,processedUpToMutation:'fixture'};},async getByIds(ids:string[]){return hidden?[]:ids.flatMap(id=>vectors.has(id)?[vectors.get(id)]:[]);},async upsert(v:any[]){writes++;for(const x of v)vectors.set(x.id,x);return{mutationId:'fixture'};},async deleteByIds(ids:string[]){writes++;for(const x of ids)vectors.delete(x);return{mutationId:'fixture'};}}};
  const read=async()=>({corpusId:current.corpusId,corpus:current});const run=(options:Parameters<typeof synchronizeIndex>[1]={})=>synchronizeIndex(env,{read,...options});
@@ -49,7 +49,7 @@ test('Readback preserves progress when time or continuation admission is insuffi
  }finally{h.close();}}
 });
 test('Equivalent public rebuild preserves pending and confirmed progress without inference replay',async()=>{
- const h=await setup(17);try{await h.run();h.current(buildPublicDiscovery(Array.from({length:17},(_,i)=>({...source,id:`sync-${i}`,href:`/gcake-dev/posts/sync-${i}/`})),{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'rebuilt',snapshotDigest:'different-time'}));
+ const h=await setup(17);try{await h.run();h.current(buildPublicDiscovery(Array.from({length:17},(_,i)=>({...source,id:`sync-${i}`,href:`/posts/sync-${i}/`})),{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'rebuilt',snapshotDigest:'different-time'}));
  assert.equal((await h.run()).status,'uploaded');assert.equal(h.sql.prepare('SELECT cursor FROM discovery_sync').get()!.cursor,16);
  assert.equal((await h.run()).status,'promoted');assert.deepEqual(h.calls(),[2,2]);
  }finally{h.close();}
@@ -92,9 +92,9 @@ test('Legacy transition readback is safe for provider move, overwrite and namesp
 test('Completed equivalent rebuild does no enrichment; real changed target with no pending starts safely',async()=>{
  const h=await setup();try{
   await h.run();await h.run();const calls=h.calls();
-  h.current(buildPublicDiscovery([source],{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'different',snapshotDigest:'later'}));
+  h.current(buildPublicDiscovery([source],{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'different',snapshotDigest:'later'}));
   assert.equal((await h.run()).status,'no_change');assert.deepEqual(h.calls(),calls);
-  const next=buildPublicDiscovery([{...source,html:'<p>new revision</p>'}],{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'different',snapshotDigest:'later'});h.current(next);
+  const next=buildPublicDiscovery([{...source,html:'<p>new revision</p>'}],{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'different',snapshotDigest:'later'});h.current(next);
   assert.equal((await h.run()).status,'cleaning');assert.equal((await h.run()).status,'cleaned');assert.equal((await h.run()).status,'uploaded');
   assert.equal(h.sql.prepare('SELECT cursor FROM discovery_sync').get()!.cursor,0);assert.equal((await h.run()).status,'promoted');
  }finally{h.close();}
@@ -138,7 +138,7 @@ test('Release-independent proofs leave 2955 unchanged vectors untouched when nin
    h.vectors.set(p.passageId,{id:p.passageId,namespace,metadata,values:Array(1024).fill(1/32)});
   }
   h.p.activeCorpusId=h.c.corpusId;h.p.activeVectorNamespace=await (await import('../../apps/search-worker/src/deployed')).sha256(h.p.modelConfig);h.save();
-  const next=buildPublicDiscovery([...Array.from({length:2955},(_,i)=>({...source,id:`sync-${i}`,href:`/gcake-dev/posts/sync-${i}/`})),{...source,id:'new-article',href:'/gcake-dev/posts/new-article/',html:Array.from({length:19},(_,i)=>`<p>New public passage ${i} describes template hardening.</p>`).join('')}],{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'next',snapshotDigest:'next'});
+  const next=buildPublicDiscovery([...Array.from({length:2955},(_,i)=>({...source,id:`sync-${i}`,href:`/posts/sync-${i}/`})),{...source,id:'new-article',href:'/posts/new-article/',html:Array.from({length:19},(_,i)=>`<p>New public passage ${i} describes template hardening.</p>`).join('')}],{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'next',snapshotDigest:'next'});
   assert.equal(next.passages.length,2974);assert.equal(next.articles.length,h.c.articles.length+1);
   h.current(next);const read=h.env.VECTOR_INDEX.getByIds,write=h.env.VECTOR_INDEX.upsert;const old=new Set(h.c.passages.map(p=>p.passageId));let readOld=0,writtenOld=0,embedded=0,readCalls=0;
   h.env.VECTOR_INDEX.getByIds=async ids=>{readCalls++;readOld+=ids.filter(id=>old.has(id)).length;return read(ids);};
@@ -182,12 +182,12 @@ test('Incomplete readback persists a retry time and quota wait resumes on a new 
 test('Real metadata revisions invalidate old proofs and withdrawal removes only owned objects',async()=>{
  const h=await setup();try{
   await h.run();await h.run();const initial=h.c.passages[0];const oldCalls=h.calls();
-  const changed=buildPublicDiscovery([{...source,topics:['automation']}],{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'metadata',snapshotDigest:'metadata'});
+  const changed=buildPublicDiscovery([{...source,topics:['automation']}],{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'metadata',snapshotDigest:'metadata'});
   assert.notEqual(changed.passages[0].passageId,initial.passageId);h.current(changed);
   assert.equal((await h.run()).status,'cleaning');assert.equal((await h.run()).status,'cleaned');
   assert.equal((await h.run()).status,'uploaded');assert.equal(h.calls()[0],oldCalls[0]+1);
   assert.equal((await h.run()).status,'promoted');assert.equal(h.vectors.get(changed.passages[0].passageId).metadata.topic_automation,true);
-  const replacement=buildPublicDiscovery([{...source,id:'replacement',href:'/gcake-dev/posts/replacement/'}],{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'withdrawal',snapshotDigest:'withdrawal'});
+  const replacement=buildPublicDiscovery([{...source,id:'replacement',href:'/posts/replacement/'}],{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'withdrawal',snapshotDigest:'withdrawal'});
   h.current(replacement);assert.equal((await h.run()).status,'cleaning');assert.equal((await h.run()).status,'cleaned');
   assert.equal((await h.run()).status,'uploaded');assert.equal((await h.run()).status,'promoted');
   assert.equal(h.vectors.has(changed.passages[0].passageId),false);assert.equal(h.vectors.size,1);
@@ -232,15 +232,15 @@ for (const deletion of ['complete','lost acknowledgement']) for (const restorati
  test(`Restored withdrawal is fully verified after ${deletion} in ${restoration}`,async()=>{
   const h=await setup(3);try{
    assert.equal((await h.run()).status,'uploaded');assert.equal((await h.run()).status,'promoted');
-   const inputs=Array.from({length:3},(_,i)=>({...source,id:`sync-${i}`,href:`/gcake-dev/posts/sync-${i}/`}));
-   const build=(items:typeof inputs)=>buildPublicDiscovery(items,{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'withdrawal-regression',snapshotDigest:'withdrawal-regression'});
+   const inputs=Array.from({length:3},(_,i)=>({...source,id:`sync-${i}`,href:`/posts/sync-${i}/`}));
+   const build=(items:typeof inputs)=>buildPublicDiscovery(items,{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'withdrawal-regression',snapshotDigest:'withdrawal-regression'});
    const withdrawn=build(inputs.slice(0,2));const removed=h.c.passages.find(p=>!withdrawn.passages.some(v=>v.passageId===p.passageId))!;
    const remove=h.env.VECTOR_INDEX.deleteByIds;h.env.VECTOR_INDEX.deleteByIds=async ids=>{const result=await remove(ids);if(deletion==='lost acknowledgement')throw Error('lost deletion acknowledgement');return result;};
    h.current(withdrawn);assert.equal((await h.run()).status,deletion==='complete'?'cleaning':'blocked');assert.equal(h.vectors.has(removed.passageId),false);
-   const restored=restoration==='original release'?h.c:build([...inputs,{...source,id:'addition',href:'/gcake-dev/posts/addition/'}]);h.current(restored);
+   const restored=restoration==='original release'?h.c:build([...inputs,{...source,id:'addition',href:'/posts/addition/'}]);h.current(restored);
    const {createProductionWorker}=await import('../../apps/search-worker/src/runtime');let sourceReads=0,queries=0;
    const reader=createProductionWorker(async()=>{sourceReads++;throw Error('unverified source must not load');});
-   const response=await reader.fetch(new Request('https://search.invalid/v1/search',{method:'POST',headers:{Origin:'https://gcake119.github.io'},body:JSON.stringify({q:'restored passage',corpusId:restored.corpusId})}),{...h.env,VECTOR_INDEX:{async query(){queries++;return{matches:[]};}}});
+   const response=await reader.fetch(new Request('https://search.invalid/v1/search',{method:'POST',headers:{Origin:'https://blog.gcake119.com'},body:JSON.stringify({q:'restored passage',corpusId:restored.corpusId})}),{...h.env,VECTOR_INDEX:{async query(){queries++;return{matches:[]};}}});
    assert.equal(response.status,503);assert.equal((await response.json()).diagnostic.stage,'policy');assert.equal(sourceReads,0);assert.equal(queries,0);
 
    assert.equal((await h.run()).status,'uploaded','restored content must be prepared before it can be considered synchronized');

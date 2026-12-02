@@ -126,7 +126,7 @@ export class ReleaseDelivery {
     readonly git: ReleaseGit,
     readonly enabled = false,
     readonly fetcher: typeof fetch = fetch,
-    readonly base = 'https://gcake119.github.io/gcake-dev/',
+    readonly base = 'https://blog.gcake119.com/',
   ) {}
   async publishNow(slug:string,version:number,revision:string,actor:string) {
     if(!this.enabled)throw new Error('RELEASE_DISABLED');

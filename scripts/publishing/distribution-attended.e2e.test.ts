@@ -37,7 +37,7 @@ test('file handoff → real Chrome saved editor → SQLite state → anonymous p
   db.exec(await fs.readFile(new URL('../../apps/admin-worker/migrations/0003_publication_operations.sql',import.meta.url),'utf8'));
   db.exec(await fs.readFile(new URL('../../apps/admin-worker/migrations/0006_distribution_checkpoints.sql',import.meta.url),'utf8'));
   const repository=new D1PublicationRepository(new SqliteD1Database(db));
-  const article={slug:'trial',title:'Full saved title',sourceRevision:'r1',body:'# Heading\n\nFull **body** [Original](https://gcake119.github.io/gcake-dev/posts/trial/)',publishedAt:'2026-09-27T16:00:00Z',canonicalUrl:'https://gcake119.github.io/gcake-dev/posts/trial/',assets:[]};
+  const article={slug:'trial',title:'Full saved title',sourceRevision:'r1',body:'# Heading\n\nFull **body** [Original](https://blog.gcake119.com/posts/trial/)',publishedAt:'2026-09-27T16:00:00Z',canonicalUrl:'https://blog.gcake119.com/posts/trial/',assets:[]};
   const approval={target:'substack' as const,slug:article.slug,sourceRevision:article.sourceRevision,approved:true as const,newsletter:'skip' as const,substackPolicy:'full-mirror' as const};
   const evidence=async()=>({id:remote.id,url:remote.url,title:await page.getByRole('textbox',{name:'Title',exact:true}).inputValue(),text:await page.locator('#body').innerText(),links:await page.locator('#body a').evaluateAll(elements=>elements.map(e=>(e as HTMLAnchorElement).href)),images:[],saved:await page.locator('#saved').isVisible()});
   const session=await FileAttendedExchange.create(dir,process.cwd(),10_000,5,async file=>{

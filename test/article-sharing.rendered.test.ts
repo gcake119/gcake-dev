@@ -17,8 +17,8 @@ test('built public articles have reading-first endings with preserved sharing an
     const group = groups[0];
     const reading = document.querySelector('[data-article-reading]');
     assert.ok(reading, `consolidated reading guidance: ${file}`);
-    assert.equal(prose.nextElementSibling, reading, file);
-    assert.equal(reading!.nextElementSibling, group, file);
+    assert.ok(prose.nextElementSibling === reading, `reading follows prose: ${file}`);
+    assert.ok(reading!.nextElementSibling === group, `sharing follows reading: ${file}`);
     const subscription = document.querySelector('article > .subscription')!;
     assert.ok(subscription, file);
     assert.ok(group.compareDocumentPosition(subscription) & 4, 'sharing precedes subscription');
@@ -39,32 +39,31 @@ test('built public articles have reading-first endings with preserved sharing an
     assert.ok(!recLinks.includes(next?.getAttribute('href') ?? 'absent'));
     assert.ok(!recLinks.includes(previous?.getAttribute('href') ?? 'absent'));
     if (file.endsWith('day-08/index.html')) {
-      assert.equal(next!.getAttribute('href'), '/gcake-dev/series/ithome-2026/day-09/');
+      assert.equal(next!.getAttribute('href'), '/series/ithome-2026/day-09/');
       assert.ok(previous!.textContent?.includes('Day 7'));
     }
     if (file.endsWith('day-30/index.html')) {
-      assert.equal(next, null);
+      assert.ok(next === null, `no next article: ${file}`);
       assert.ok(reading!.textContent?.includes('這個系列已讀到最後一篇'));
     }
     if (!document.querySelector('.article-breadcrumb')) assert.equal(reading!.querySelector('[aria-label="本系列導覽"]'), null);
     const route = file.replace(/^dist/, '').replace(/index.html$/, '');
     // Known manifest fixtures make this independent of the page's breadcrumb:
     // standalone articles have no series controls; the latest public installment
-    // links backward without exposing the next ready (unpublished) installment.
+    // links backward and marks the completed series.
     if (route === '/posts/ai-agent-development-workflow/') {
       assert.equal(document.querySelector('.article-breadcrumb'), null);
       assert.equal(reading!.querySelector('[aria-label="本系列導覽"]'), null);
-      assert.equal(next, null);
-      assert.equal(previous, null);
+      assert.ok(next === null, `no next article: ${file}`);
+      assert.ok(previous === null, `no previous article: ${file}`);
     }
-    if (route === '/posts/ithome-2026-publishing-in-production/') {
-      assert.equal(next, null);
-      assert.equal(previous!.getAttribute('href'), '/gcake-dev/posts/ithome-2026-astro-choice/');
-      assert.equal(reading!.querySelector('.article-reading__overview')!.getAttribute('href'), '/gcake-dev/series/ithome-2026-extensions/');
-      assert.ok(reading!.textContent?.includes('目前已讀到最新一篇。'));
-      assert.ok(![...reading!.querySelectorAll('a')].some(a => a.getAttribute('href')?.includes('ithome-2026-template-hardening')));
+    if (route === '/posts/ithome-2026-tech-blog-boundary/') {
+      assert.ok(next === null, `no next article: ${file}`);
+      assert.equal(previous!.getAttribute('href'), '/posts/ithome-2026-template-hardening/');
+      assert.equal(reading!.querySelector('.article-reading__overview')!.getAttribute('href'), '/series/ithome-2026-extensions/');
+      assert.ok(reading!.textContent?.includes('這個系列已讀到最後一篇'));
     }
-    assert.equal(group.getAttribute('data-url'), `https://gcake119.github.io/gcake-dev${route}`);
+    assert.equal(group.getAttribute('data-url'), `https://blog.gcake119.com${route}`);
     assert.equal(group.getAttribute('data-title'), document.querySelector('h1')!.textContent);
     assert.equal(group.querySelectorAll('[data-copy]').length, 0);
     assert.equal(group.querySelectorAll('button').length, 1);

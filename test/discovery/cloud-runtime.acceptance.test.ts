@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { buildPublicDiscovery } from '../../src/lib/discovery/build';
 import { approvedModel, type SearchPolicy } from '../../apps/search-worker/src/service';
 import { sha256 } from '../../apps/search-worker/src/deployed';
-const c=buildPublicDiscovery([{source:'local',id:'automation',title:'流程自動化',href:'/gcake-dev/posts/automation/',canonicalUrl:'https://gcake119.github.io/gcake-dev/posts/automation/',status:'published',topics:[],html:'<p>減少重複操作與流程自動化。</p>'}],{now:new Date().toISOString(),baseUrl:'https://gcake119.github.io/gcake-dev',sourceTree:'fixture',snapshotDigest:'fixture'});
-const makeRequest=()=>new Request('https://search.invalid/v1/search',{method:'POST',headers:{Origin:'https://gcake119.github.io'},body:JSON.stringify({q:'如何減少每天重複操作',corpusId:c.corpusId})});
+const c=buildPublicDiscovery([{source:'local',id:'automation',title:'流程自動化',href:'/posts/automation/',canonicalUrl:'https://blog.gcake119.com/posts/automation/',status:'published',topics:[],html:'<p>減少重複操作與流程自動化。</p>'}],{now:new Date().toISOString(),baseUrl:'https://blog.gcake119.com',sourceTree:'fixture',snapshotDigest:'fixture'});
+const makeRequest=()=>new Request('https://search.invalid/v1/search',{method:'POST',headers:{Origin:'https://blog.gcake119.com'},body:JSON.stringify({q:'如何減少每天重複操作',corpusId:c.corpusId})});
 const policy:SearchPolicy={enabled:true,activeCorpusId:c.corpusId,activeVectorNamespace:await sha256('cloud-fixture'),model:approvedModel,modelConfig:'cloud-fixture',dimensions:1024,format:'plain',inputLimit:4096,billing:{model:approvedModel,id:'fixture',validUntil:new Date(Date.now()+3600000).toISOString(),rate:1075/1e6,freeVerified:true,noChargeBoundary:true,account:'fixture',providerResetVerified:true,windowId:new Date().toISOString().slice(0,10),services:['embedding','vector-query','vector-storage','worker','admission']},limits:{requests:10,tokens:10000,units:100,vectorQueries:10,storage:5000000,worker:100,admission:100},paidOverage:0,throttleSecret:'',qualityVerified:true,providerInputVerified:true};
 async function fixture(){
  let embeddings=0,queries=0,stored:unknown;
  const env={SEMANTIC_ENABLED:'true',THROTTLE_SECRET:'fixture-only',DISCOVERY_DB:{prepare(sql:string){return {bind(){return this;},async first<T>(){return (sql.includes('discovery_policy')?{policy:JSON.stringify(stored)}:{id:'reserved'}) as T;},async run(){return {};}};}},AI:{async run(model:string,input:unknown){assert.equal(model,approvedModel);assert.deepEqual(input,{text:['如何減少每天重複操作']});embeddings++;return {data:[Array(1024).fill(1)]};}},VECTOR_INDEX:{async query(_v:number[],options:unknown){queries++;assert.deepEqual(options,{namespace:await sha256(policy.modelConfig),topK:50,returnMetadata:'all'});return {matches:[{id:c.passages[0].passageId,metadata:{articleId:c.articles[0].articleId,revision:c.passages[0].revision}}]};}}};
  const bodies:Record<string,string>={index:JSON.stringify(c),passages:JSON.stringify(c.passages)};
- const assets=Object.fromEntries(await Promise.all(Object.entries(bodies).map(async([kind,body])=>[kind,{href:`/gcake-dev/discovery/${c.corpusId}/${kind}.json`,digest:await sha256(body)}])));
+ const assets=Object.fromEntries(await Promise.all(Object.entries(bodies).map(async([kind,body])=>[kind,{href:`/discovery/${c.corpusId}/${kind}.json`,digest:await sha256(body)}])));
  const fetcher:typeof fetch=async(input)=>{const u=String(input);return new Response(u.endsWith('discovery-manifest.json')?JSON.stringify({schemaVersion:1,corpusId:c.corpusId,assets}):u.endsWith('index.json')?bodies.index:bodies.passages);};
  const runtime=await import('../../apps/search-worker/src/runtime');
  return {fetcher,worker:runtime.createProductionWorker(fetcher),env,calls:()=>[embeddings,queries],setPolicy:(v:unknown)=>{stored=v;}};
@@ -22,7 +22,7 @@ test('Authorized cloud binding is incomplete: zero remote calls and keyword fall
  h.setPolicy({...policy,billing:{...policy.billing,validUntil:'2000-01-01'}});assert.equal((await h.worker.fetch(makeRequest(),h.env)).status,503);assert.deepEqual(h.calls(),[0,0]);
 });
 test('Verified cloud release uses actual bindings, current source links and BGE only',async()=>{
- const h=await fixture();h.setPolicy(policy);const r=await h.worker.fetch(makeRequest(),h.env);assert.equal(r.status,200);const body=await r.json();assert.equal(body.mode,'hybrid');assert.equal(body.results[0].articleId,'local:automation');assert.deepEqual(h.calls(),[1,1]);assert.equal(r.headers.get('Access-Control-Allow-Origin'),'https://gcake119.github.io');assert.equal(r.headers.get('Cache-Control'),'no-store');
+ const h=await fixture();h.setPolicy(policy);const r=await h.worker.fetch(makeRequest(),h.env);assert.equal(r.status,200);const body=await r.json();assert.equal(body.mode,'hybrid');assert.equal(body.results[0].articleId,'local:automation');assert.deepEqual(h.calls(),[1,1]);assert.equal(r.headers.get('Access-Control-Allow-Origin'),'https://blog.gcake119.com');assert.equal(r.headers.get('Cache-Control'),'no-store');
 });
 
 test('Cloudflare source downloads use supported redirect handling and reject redirected sources',async()=>{
@@ -68,7 +68,7 @@ test('Runtime configuration and policy failures identify stage without credentia
  const h=await fixture();h.setPolicy(policy);
  for(const stage of ['configuration','policy']){
   const env=stage==='configuration'?{...h.env,AI:undefined}:{...h.env,DISCOVERY_DB:{prepare(){throw new Error('private-query 203.0.113.9 private-secret');}}};
-  const r=await h.worker.fetch(makeRequest(),env);assert.equal(r.status,503);const b=await r.json();assert.equal(b.diagnostic?.stage,stage);assert.equal(b.diagnostic.reason,stage==='configuration'?'ineligible':'failure');assert.equal(r.headers.get('X-Search-Request-Id'),b.diagnostic.requestId);assert.equal(r.headers.get('Access-Control-Allow-Origin'),'https://gcake119.github.io');assert.equal(r.headers.get('Cache-Control'),'no-store');assert.doesNotMatch(JSON.stringify(b),/private-query|203\.0\.113\.9|private-secret/);
+  const r=await h.worker.fetch(makeRequest(),env);assert.equal(r.status,503);const b=await r.json();assert.equal(b.diagnostic?.stage,stage);assert.equal(b.diagnostic.reason,stage==='configuration'?'ineligible':'failure');assert.equal(r.headers.get('X-Search-Request-Id'),b.diagnostic.requestId);assert.equal(r.headers.get('Access-Control-Allow-Origin'),'https://blog.gcake119.com');assert.equal(r.headers.get('Cache-Control'),'no-store');assert.doesNotMatch(JSON.stringify(b),/private-query|203\.0\.113\.9|private-secret/);
  }assert.deepEqual(h.calls(),[0,0]);
 });
 test('Source download deadline is identified before any embedding or vector call',async()=>{

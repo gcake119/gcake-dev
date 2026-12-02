@@ -90,7 +90,7 @@ def telegram(message):
         if not json.load(response).get('ok'):raise RuntimeError('Telegram did not acknowledge')
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--state',default=str(Path.home()/'.local/state/gcake-release/rss.json'));parser.add_argument('--base',default='https://gcake119.github.io/gcake-dev/');parser.add_argument('--dry-run',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--state',default=str(Path.home()/'.local/state/gcake-release/rss.json'));parser.add_argument('--base',default='https://blog.gcake119.com/');parser.add_argument('--dry-run',action='store_true');args=parser.parse_args()
     if not args.base.startswith('https://') and urlparse(args.base).hostname not in ('localhost','127.0.0.1'):raise RuntimeError('HTTPS base required')
     state=Path(args.state).resolve()
     if args.dry_run:

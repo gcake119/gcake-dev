@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseHTML } from 'linkedom';
 import { initArticleShare as init } from '../src/lib/sharing/article-share';
-const url = 'https://gcake119.github.io/gcake-dev/posts/ai-agent-development-workflow/';
+const url = 'https://blog.gcake119.com/posts/ai-agent-development-workflow/';
 const title = 'AI Agent 協作開發工作流：讓規格、技能與驗證各司其職';
 function setup(browser: any = {}) {
   const { document } = parseHTML(`<section data-article-share data-url="${url}" data-title="${title}"><div data-share-actions hidden><button data-share hidden><svg aria-hidden="true"></svg><span>分享這篇文章</span></button></div><p role="status" aria-live="polite" data-share-status></p><label data-share-recovery hidden>文章連結<input readonly value="${url}"></label></section>`);

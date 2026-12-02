@@ -55,7 +55,7 @@ D1 用來保存登入資訊、後台操作狀態，以及文章發布過程的�
 
 把這些服務放在一起看，可以依照文章從編輯到被讀者找到的過程，理解整套系統如何運作。
 
-![技術部落格系統架構圖：GitHub 保存文章與程式碼，Cloudflare 提供後台、圖片、操作資料與語意搜尋；GitHub Pages 提供公開網站，並有 Substack 外部發布流程。](/gcake-dev/diagrams/blog-system-architecture.svg)
+![技術部落格系統架構圖：GitHub 保存文章與程式碼，Cloudflare 提供後台、圖片、操作資料與語意搜尋；GitHub Pages 提供公開網站，並有 Substack 外部發布流程。](/diagrams/blog-system-architecture.svg)
 
 *圖中實線表示主要操作或資料傳遞關係，虛線表示輔助關係；為方便閱讀，省略發布排程、外部平台驗證及搜尋索引更新的內部細節。*
 

@@ -9,7 +9,7 @@ const probe=createServer();await new Promise((resolve,reject)=>{probe.once('erro
 const server=spawn('pnpm',['exec','astro','preview','--ignore-lock','--host','127.0.0.1','--port',String(port)],{stdio:'pipe',detached:true});
 const exited=new Promise(resolve=>server.once('exit',resolve));
 let log='';server.stdout.on('data',d=>log+=d);server.stderr.on('data',d=>log+=d);
-let browser,passed=false,unexpectedRemote=0,semanticContractRequests=0,generationRequests=0,observedCorpusId;const origin=`http://127.0.0.1:${port}`,base=origin+'/gcake-dev';
+let browser,passed=false,unexpectedRemote=0,semanticContractRequests=0,generationRequests=0,observedCorpusId;const origin=`http://127.0.0.1:${port}`,base=origin;
 async function shutdown(){if(server.exitCode===null){try{process.kill(-server.pid,'SIGTERM');}catch(e){if(e.code!=='ESRCH')throw e;}await Promise.race([exited,new Promise(resolve=>setTimeout(resolve,3000))]);if(server.exitCode===null){try{process.kill(-server.pid,'SIGKILL');}catch(e){if(e.code!=='ESRCH')throw e;}await exited;}}}
 async function interrupted(){try{await browser?.close();await shutdown();await writeFile(out+'/server.log',log);await writeFile(out+'/result.json',JSON.stringify({passed:false,interrupted:true,base}));}finally{process.exit(130);}}
 process.once('SIGINT',interrupted);process.once('SIGTERM',interrupted);

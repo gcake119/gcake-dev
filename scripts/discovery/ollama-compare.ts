@@ -14,7 +14,7 @@ const root=resolve('output/discovery/ollama/comparison-20261021');
 const save=async(name:string,value:unknown)=>{const path=join(root,name);await mkdir(resolve(path,'..'),{recursive:true});const tmp=path+'.tmp';await writeFile(tmp,JSON.stringify(value,null,2)+'\n');await rename(tmp,path);};
 await mkdir(root,{recursive:true});
 const manifestText=await readFile('dist/discovery-manifest.json','utf8'),manifest=JSON.parse(manifestText);
-const asset=async(kind:string)=>{const text=await readFile('dist/'+manifest.assets[kind].href.replace('/gcake-dev/',''),'utf8');assert.equal(digest(text),manifest.assets[kind].digest);return JSON.parse(text);};
+const asset=async(kind:string)=>{const text=await readFile('dist/'+manifest.assets[kind].href.slice(1),'utf8');assert.equal(digest(text),manifest.assets[kind].digest);return JSON.parse(text);};
 const corpus:Corpus=await asset('index');corpus.passages=await asset('passages');corpus.connections=await asset('connections');
 const sampleText=await readFile('test/discovery/retrieval-judgments-current.json','utf8'),sample=JSON.parse(sampleText);
 assert.equal(corpus.corpusId,manifest.corpusId);assert.equal(sample.corpusId,corpus.corpusId);assert.equal(sample.configurationDigest,corpus.configurationDigest);

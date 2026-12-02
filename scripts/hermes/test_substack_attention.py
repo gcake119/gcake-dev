@@ -21,7 +21,7 @@ class AttentionDelivery(unittest.TestCase):
         self.assertEqual(self.run_once()['status'],'quiet');self.assertEqual(len(self.sent),1)
         self.snapshot([]);self.assertEqual(self.run_once()['status'],'clear');self.assertEqual(len(self.sent),1)
         self.snapshot();self.assertEqual(self.run_once()['status'],'sent');self.assertEqual(len(self.sent),2)
-        self.assertIn('https://gcake119.github.io/gcake-dev/posts/demo/',self.sent[0]);self.assertFalse(json.loads(self.receipt.read_text())['humanReceived'])
+        self.assertIn('https://blog.gcake119.com/posts/demo/',self.sent[0]);self.assertFalse(json.loads(self.receipt.read_text())['humanReceived'])
     def test_unknown_result_never_resends_or_saves_exception_secrets(self):
         self.snapshot()
         def unknown(message):self.sent.append(message);raise TimeoutError('bot-secret')

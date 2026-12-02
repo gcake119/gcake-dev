@@ -9,7 +9,7 @@ export function decodeCachedVector(bytes:Buffer,dimensions:number){
     if(Math.abs(Math.hypot(...values)-1)>.001)throw Error('INVALID_CACHE');
     return new Float32Array(values);
 }
-export function previewHtml(html:string){return html.replace(/data-semantic=""/g,'data-semantic="/gcake-dev/local-search" data-local-semantic="true"');}
+export function previewHtml(html:string){return html.replace(/data-semantic=""/g,'data-semantic="/local-search" data-local-semantic="true"');}
 export function createLocalSearch(corpus:Corpus,index:LocalIndex,embed:(signal:AbortSignal,q:string)=>Promise<number[]>,available=()=>true,timeoutMs=4000){
     if(index.space.corpusId!==corpus.corpusId||index.items.length!==corpus.passages.length||index.vectors.length!==index.items.length)throw Error('CORPUS_MISMATCH');
     let busy=false;

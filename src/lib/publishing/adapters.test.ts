@@ -6,7 +6,7 @@ import type { PortablePublication } from './publication-transform';
 const publication: PortablePublication = {
   slug: 'adapter-boundary',
   title: 'Adapter boundary',
-  canonicalUrl: 'https://gcake119.github.io/gcake-dev/posts/adapter-boundary/',
+  canonicalUrl: 'https://blog.gcake119.com/posts/adapter-boundary/',
   distributionMode: 'full',
   body: 'Portable body.',
   assets: [],

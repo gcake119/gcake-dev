@@ -70,7 +70,7 @@ function applyPublication(s:ReleaseSnapshot,files:readonly {path:string;source:s
   }
 }
 const expectedDigest=createHash('sha256').update(publicationFiles(snapshot(),'one','2026-10-12T07:00:00+08:00')[0].source).digest('hex');
-const base = 'https://gcake119.github.io/gcake-dev/';
+const base = 'https://blog.gcake119.com/';
 function publicFetch(rss = true, canonical = true): typeof fetch {
   return (async (input: any) => {
     const url = String(input);

@@ -5,7 +5,7 @@ const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 const sorted=(values:string[])=>JSON.stringify([...new Set(values)].sort());
 /** Anonymous origin proof must precede D1 intent and every provider write. */
 export async function assertPagesPublication(bundle:DistributionBundle,fetcher:typeof fetch=fetch) {
-  const expectedUrl=`https://gcake119.github.io/gcake-dev/posts/${bundle.slug}/`;
+  const expectedUrl=`https://blog.gcake119.com/posts/${bundle.slug}/`;
   if (bundle.canonicalUrl!==expectedUrl||!bundle.publishedAt||Date.parse(bundle.publishedAt)>Date.now()) throw Error('PAGES_PUBLIC_SOURCE_INVALID');
   const response=await fetcher(expectedUrl,{redirect:'error',signal:AbortSignal.timeout(30_000),headers:{'Cache-Control':'no-cache'}});
   if (!response.ok) throw Error('PAGES_PUBLIC_HTTP_FAILED');

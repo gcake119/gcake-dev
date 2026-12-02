@@ -1,6 +1,6 @@
 # 網站流量與搜尋分析
 
-正式閱讀網址為 https://gcake119.github.io/gcake-dev/，由 GitHub Actions 部署至 GitHub Pages，未設定自訂網域。
+公開站的自訂網址改為 https://blog.gcake119.com/，由 GitHub Actions 部署至 GitHub Pages。換址候選及發布邊界見 `docs/editorial-release-operations.md`。
 
 ## Cloudflare Web Analytics
 
@@ -8,7 +8,7 @@
 
 兩支正式 Pages 建置流程設定 WEBSITE_ANALYTICS_ENABLED=true，並讀取 GitHub repository variable CLOUDFLARE_WEB_ANALYTICS_TOKEN。只有明確啟用的 production build 才輸出入口；啟用但缺少有效 Token 時，建置會失敗且不輸出 Token 值。
 
-即使把正式建置產物放在本機預覽，瀏覽器仍需同時符合 https://gcake119.github.io 及 /gcake-dev 路徑範圍，才會載入 Beacon。入口會檢查是否已有相同官方 script，以避免重複載入。一般 pnpm dev、pnpm build、pnpm preview 及 PR 檢查都不啟用正式量測。
+即使把正式建置產物放在本機預覽，瀏覽器仍需同時符合 https://blog.gcake119.com 及其根路徑範圍，才會載入 Beacon。入口會檢查是否已有相同官方 script，以避免重複載入。一般 pnpm dev、pnpm build、pnpm preview 及 PR 檢查都不啟用正式量測。
 
 Beacon Token 是供公開網頁辨識分析網站的值，不是 Cloudflare API Token。只將它存於 GitHub 建置變數與正式產出的 HTML；本文不列出實際值。帳號憑證與 API Token 不得用於這些設定。
 
@@ -18,11 +18,11 @@ Beacon Token 是供公開網頁辨識分析網站的值，不是 Cloudflare API 
 
 ## Google Search Console
 
-使用網址前置字元（URL Prefix）資源 https://gcake119.github.io/gcake-dev/，不需更動 github.io 的 DNS。將 Google 提供的 HTML meta content 值放入 GOOGLE_SITE_VERIFICATION repository variable。兩支正式建置流程均讀取此值，共用 Layout 僅在值非空時產生一個驗證標記。此值是公開擁有權驗證證明，不是登入憑證；驗證成功後仍需保留。
+新網域的網址前置字元（URL Prefix）資源使用 https://blog.gcake119.com/。將 Google 提供的 HTML meta content 值放入 GOOGLE_SITE_VERIFICATION repository variable。兩支正式建置流程均讀取此值，共用 Layout 僅在值非空時產生一個驗證標記。此值是公開擁有權驗證證明，不是登入憑證；驗證成功後仍需保留。
 
-正式 Sitemap：https://gcake119.github.io/gcake-dev/sitemap.xml。直接在 Search Console 的 Sitemap 頁提交此完整網址。
+正式 Sitemap：https://blog.gcake119.com/sitemap.xml。直接在 Search Console 的 Sitemap 頁提交此完整網址。
 
-專案 robots.txt：https://gcake119.github.io/gcake-dev/robots.txt，包含允許爬取與 Sitemap 位址。爬蟲只會讀取網域根目錄的 /robots.txt，該位置由其他 GitHub Pages 根站管理，目前是 404；這不等於禁止爬取，也不阻礙直接提交 Sitemap。
+根目錄的 robots.txt 為 https://blog.gcake119.com/robots.txt，內含新網域的 Sitemap。
 
 首頁、新文章及本地主要頁面的 canonical 指向 gcake-dev。匯入的 iThome 舊文章依既有來源歸屬，canonical 指向 https://gcake119.github.io/ithome-2026/，且不列入 gcake-dev Sitemap。這次不修改既有來源規則；若要遷移 canonical，需另外確認搜尋歸屬與原站處理方式。
 

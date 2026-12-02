@@ -176,7 +176,7 @@ class MockDeliveryAcceptance(unittest.TestCase):
         self.assertEqual(json.loads(self.cli('--status').stdout)[self.site + 'posts/new/'], 'uncertain')
 
     def test_test_options_fail_closed(self):
-        cases = [('--site', 'https://gcake119.github.io/gcake-dev/'),
+        cases = [('--site', 'https://blog.gcake119.com/'),
                  ('--site', 'http://localhost:1234/review/'),
                  ('--telegram-api', 'https://api.telegram.org/'),
                  ('--telegram-api', 'http://127.0.0.1:1234/?secret=x'),

@@ -47,11 +47,13 @@ index 5dfb76f..005774b 100644
 -  basePath: '/gcake-dev',
 +  basePath: '',
 diff --git a/src/lib/discovery/build.ts b/src/lib/discovery/build.ts
-index 1a690c5..b1e8504 100644
+index 1a690c5..412e560 100644
 --- a/src/lib/discovery/build.ts
 +++ b/src/lib/discovery/build.ts
-@@ -78,0 +79 @@ export function buildPublicDiscovery(sources: PublicSource[], config: ReleaseCon
-+    const readingPathPrefix = new URL(config.baseUrl).pathname.replace(/\/$/, '') + '/';
-@@ -81 +82 @@ export function buildPublicDiscovery(sources: PublicSource[], config: ReleaseCon
+@@ -78,0 +79,2 @@ export function buildPublicDiscovery(sources: PublicSource[], config: ReleaseCon
++    const readingBase = new URL(config.baseUrl);
++    const readingPathPrefix = readingBase.pathname.replace(/\/$/, '') + '/';
+@@ -81 +83,2 @@ export function buildPublicDiscovery(sources: PublicSource[], config: ReleaseCon
 -        if (c.articles.some(a => a.articleId === articleId) || !s.title.trim() || !s.href.startsWith(new URL(config.baseUrl).pathname + '/') || !new URL(s.href, config.baseUrl).pathname.startsWith(new URL(config.baseUrl).pathname + '/') || !safeUrl(s.href, config.baseUrl) || !safeUrl(s.canonicalUrl, config.baseUrl))
-+        if (c.articles.some(a => a.articleId === articleId) || !s.title.trim() || !s.href.startsWith(readingPathPrefix) || !new URL(s.href, config.baseUrl).pathname.startsWith(readingPathPrefix) || !safeUrl(s.href, config.baseUrl) || !safeUrl(s.canonicalUrl, config.baseUrl))
++        const readingUrl = safeUrl(s.href, config.baseUrl);
++        if (c.articles.some(a => a.articleId === articleId) || !s.title.trim() || !s.href.startsWith(readingPathPrefix) || readingUrl?.origin !== readingBase.origin || readingUrl.pathname !== s.href || !safeUrl(s.canonicalUrl, config.baseUrl))

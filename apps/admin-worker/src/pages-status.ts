@@ -12,7 +12,7 @@ export async function readPagesStatus(db:ReleaseDatabase, slug:string):Promise<P
   const r = active[0];
   if (!r) return {source:'release-queue',state:'not-recorded',historyCount:history.length,deployment:{state:'not-recorded'},verification:{state:'not-verified'}};
   if (!r.id || !states.has(r.state) || !r.sourceRevision || !validTime(r.slot)) throw Error('PAGES_HISTORY_INVALID');
-  const canonical = `https://gcake119.github.io/gcake-dev/posts/${slug}/`;
+  const canonical = `https://blog.gcake119.com/posts/${slug}/`;
   const page = validTime(r.pageVerifiedAt);
   const verified = r.state === 'verified-public' && page && validTime(r.verifiedAt) && r.rssGuid === canonical && /^[a-f0-9]{64}$/.test(r.publicationDigest ?? '') && !!r.commitSha;
   const deployment = r.deployment;

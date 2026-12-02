@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { buildPublicDiscovery } from '../../src/lib/discovery/build';
 import { installSearch } from '../../src/lib/discovery/client';
-const config={now:'2026-10-21T00:00:00Z',sourceTree:'fixture',snapshotDigest:'fixture',baseUrl:'https://example.org/gcake-dev'};
-const article=(id:string)=>({source:'local',id,title:id+' workflow article',href:`/gcake-dev/posts/${id}/`,canonicalUrl:`https://example.org/${id}`,status:'published',topics:[],html:'<p>workflow recovery</p>'});
+const config={now:'2026-10-21T00:00:00Z',sourceTree:'fixture',snapshotDigest:'fixture',baseUrl:'https://example.org'};
+const article=(id:string)=>({source:'local',id,title:id+' workflow article',href:`/posts/${id}/`,canonicalUrl:`https://example.org/${id}`,status:'published',topics:[],html:'<p>workflow recovery</p>'});
 const old=buildPublicDiscovery([article('withdrawn'),article('kept')],config),fresh=buildPublicDiscovery([article('kept')],config);
 async function until(predicate:()=>boolean){for(let i=0;i<300;i++){if(predicate())return;await new Promise(r=>setTimeout(r,2));}assert.fail('Expected observable state did not settle');}
 function setup(kind:'409'|'manifest'|'503',unavailable=false){
     const {window,document}=parseHTML('<html><body><form class="nav-search"><input></form><p id="search-status"></p><ul id="search-results" data-manifest="/manifest" data-semantic="/semantic" data-local-semantic="true"></ul><nav id="search-pagination"></nav><button id="search-retry"></button></body></html>');
     const previous=Object.fromEntries(['window','document','location','history','fetch'].map(k=>[k,(globalThis as any)[k]]));
-    let url=new URL('http://127.0.0.1/gcake-dev/search/?q=workflow'),live=old,published=false,calls=0;
+    let url=new URL('http://127.0.0.1/search/?q=workflow'),live=old,published=false,calls=0;
     let delayed=false,delayStarted=false,release:()=>void=()=>{};
     let hold=false,releaseSemantic:()=>void=()=>{};
     Object.assign(globalThis,{window,document,location:{get href(){return url.href;},get search(){return url.search;}},history:{pushState(_a:unknown,_b:unknown,u:string){url=new URL(u,url);},replaceState(_a:unknown,_b:unknown,u:string){url=new URL(u,url);}}});

@@ -25,7 +25,7 @@ import traceback
 
 BASE=Path('/private/tmp/gcake-hermes-monitor-plan-20261012')
 INPUTS=BASE/'combined-gateway-inputs'
-SITE='https://gcake119.github.io/gcake-dev/'
+SITE='https://blog.gcake119.com/'
 
 
 def pinned_bytes(path, sha):

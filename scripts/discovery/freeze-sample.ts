@@ -1,8 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { Corpus } from '../../src/lib/discovery/types';
 const m = JSON.parse(await readFile('dist/discovery-manifest.json', 'utf8'));
-const c: Corpus = JSON.parse(await readFile('dist/' + m.assets.index.href.replace('/gcake-dev/', ''), 'utf8'));
-c.passages = JSON.parse(await readFile('dist/' + m.assets.passages.href.replace('/gcake-dev/', ''), 'utf8'));
+const c: Corpus = JSON.parse(await readFile('dist/' + m.assets.index.href.slice(1), 'utf8'));
+c.passages = JSON.parse(await readFile('dist/' + m.assets.passages.href.slice(1), 'utf8'));
 type Judgment = { articleId: string; grade: number; evidence: string; sourceRevision: string; passageId?: string };
 type Query = { id: string; category: string; split: string; q: string; judgments: Judgment[]; reviewer: string; status?: string; previousSplit?: string };
 const queries: Query[] = [];

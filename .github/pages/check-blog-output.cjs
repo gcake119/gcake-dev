@@ -20,6 +20,10 @@ let articles = 0;
 for (const file of files) {
   const parsed = parseHTML(read(after, file)).document;
   const previous = parseHTML(read(before, file)).document;
+  if (file === 'index.html') {
+    const stylesheet = parsed.querySelector('link[rel="stylesheet"]');
+    assert.ok(stylesheet?.getAttribute('href').startsWith('/_astro/'), 'Homepage stylesheet must use the root asset path');
+  }
   const article = parsed.querySelector('article .prose');
   if (article) {
     assert.equal(article.textContent, previous.querySelector('article .prose')?.textContent, `Article body changed: ${file}`);

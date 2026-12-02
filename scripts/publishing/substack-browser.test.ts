@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validateSubstackProfile, assertPublicDomEvidence, displayedDateValue } from './substack-browser';
-const article = { slug: 'demo', title: 'Demo', body: 'Hello [link](https://example.com/)\n\n![Photo](https://example.com/photo.png)', canonicalUrl: 'https://gcake119.github.io/gcake-dev/posts/demo/', publishedAt: '2026-09-28T00:00:00Z', sourceRevision: 'r', assets: [{ source: 'https://example.com/photo.png', alt: 'Photo' }] };
+const article = { slug: 'demo', title: 'Demo', body: 'Hello [link](https://example.com/)\n\n![Photo](https://example.com/photo.png)', canonicalUrl: 'https://blog.gcake119.com/posts/demo/', publishedAt: '2026-09-28T00:00:00Z', sourceRevision: 'r', assets: [{ source: 'https://example.com/photo.png', alt: 'Photo' }] };
 const evidence = { title: 'Demo', text: 'Hello link', links: ['https://example.com/'], images: [{ src: 'https://example.com/photo.png', alt: 'Photo', loaded: true }], canonical: article.canonicalUrl, publishedAt: article.publishedAt };
 test('public readback requires content, image, link, canonical, title and date independently', () => {
   assert.doesNotThrow(() => assertPublicDomEvidence(article, evidence));

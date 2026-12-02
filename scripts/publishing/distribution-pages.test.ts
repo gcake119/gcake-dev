@@ -7,9 +7,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {boundedDistributionError} from '../../apps/admin-worker/src/distribution-runtime';
-const source=`---\ntitle: Trial\nstatus: published\npublishedAt: '2026-09-28'\n---\n# Heading\n\nExact body [link](https://example.com/).\n\n![Photo](https://gcake119.github.io/gcake-dev/photo.png)\n`;
+const source=`---\ntitle: Trial\nstatus: published\npublishedAt: '2026-09-28'\n---\n# Heading\n\nExact body [link](https://example.com/).\n\n![Photo](https://blog.gcake119.com/photo.png)\n`;
 async function fixture(run:(bundle:Awaited<ReturnType<typeof buildDistributionBundle>>,dir:string)=>Promise<void>){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'gcake-pages-gate-'));try {const posts=path.join(dir,'src/content/posts');await fs.mkdir(posts,{recursive:true});await fs.writeFile(path.join(posts,'trial.md'),source);await run(await buildDistributionBundle('trial',posts),dir);}finally{await fs.rm(dir,{recursive:true,force:true});}}
-const html=(canonical:string)=>`<link rel="canonical" href="${canonical}"><header class="article-header"><h1>Trial</h1><div class="article-meta"><time datetime="2026-09-27T16:00:00Z"></time></div></header><div class="prose"><h1>Heading</h1><p>Exact body <a href="https://example.com/">link</a>.</p><p><img src="/gcake-dev/photo.png" alt="Photo"></p></div>`;
+const html=(canonical:string)=>`<link rel="canonical" href="${canonical}"><header class="article-header"><h1>Trial</h1><div class="article-meta"><time datetime="2026-09-27T16:00:00Z"></time></div></header><div class="prose"><h1>Heading</h1><p>Exact body <a href="https://example.com/">link</a>.</p><p><img src="/photo.png" alt="Photo"></p></div>`;
 test('CLI reports a withdrawn original as ineligible, not as a platform outage',()=>{
  assert.equal(boundedDistributionError(new Error('UNPUBLISHED_POST_NOT_DISTRIBUTABLE')),'DISTRIBUTION_SOURCE_NOT_PUBLISHED');
  assert.equal(boundedDistributionError(new Error('PAGES_PUBLIC_HTTP_FAILED')),'PAGES_PUBLIC_HTTP_FAILED');

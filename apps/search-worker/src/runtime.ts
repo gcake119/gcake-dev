@@ -34,7 +34,7 @@ export function createProductionWorker(fetcher: typeof fetch = fetch) {
         if (env.SEMANTIC_ENABLED !== 'true' || !env.DISCOVERY_DB || !env.AI || !env.VECTOR_INDEX || !env.THROTTLE_SECRET)
             return unavailable();
         const origin = request.headers.get('Origin');
-        if ((origin && origin !== 'https://gcake119.github.io') || request.method === 'OPTIONS' || request.method !== 'POST' || new URL(request.url).pathname !== '/v1/search')
+        if ((origin && origin !== 'https://blog.gcake119.com') || request.method === 'OPTIONS' || request.method !== 'POST' || new URL(request.url).pathname !== '/v1/search')
             return unavailable();
         try {
             const record = await env.DISCOVERY_DB.prepare("SELECT policy FROM discovery_policy WHERE id='active'").first<{policy: string}>();

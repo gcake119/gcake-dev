@@ -82,7 +82,7 @@ def run_case(code,python,root,evidence,name,patched,timeout=75,interrupt=False):
     db=hh/'monitor.sqlite'
     with closing(sqlite3.connect(db)) as conn,conn:
         conn.executescript('CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE outbox(url TEXT PRIMARY KEY,guid TEXT,status TEXT NOT NULL);')
-        conn.executemany('INSERT INTO meta VALUES(?,?)',[('mode','live'),('site','https://gcake119.github.io/gcake-dev/'),('initialized',str(time.time()-3600))])
+        conn.executemany('INSERT INTO meta VALUES(?,?)',[('mode','live'),('site','https://blog.gcake119.com/'),('initialized',str(time.time()-3600))])
     before=digest(db)
     capture=hh/'capture.json'
     script='''import contextlib,io,json,os,sys,time

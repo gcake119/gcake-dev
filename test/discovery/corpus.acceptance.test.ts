@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { buildPublicDiscovery } from '../../src/lib/discovery/build.ts';
 import { search, tokenize, suggestions } from '../../src/lib/discovery/search.ts';
 import type { PublicSource } from '../../src/lib/discovery/types.ts';
-export const config = { now: '2026-10-21T00:00:00Z', sourceTree: 'fixture-tree', snapshotDigest: 'fixture-snapshot', baseUrl: 'https://gcake119.github.io/gcake-dev' };
-export const source = (id: string, patch: Partial<PublicSource> = {}): PublicSource => ({ source: 'local', id, title: id, href: `/gcake-dev/posts/${id}/`, canonicalUrl: `https://gcake119.github.io/gcake-dev/posts/${id}/`, status: 'published', topics: ['workflow'], series: 'learning', html: '<h2 id="evidence">工作流程</h2><p>工作流程 自動化 錯誤恢復 排程</p>', ...patch });
+export const config = { now: '2026-10-21T00:00:00Z', sourceTree: 'fixture-tree', snapshotDigest: 'fixture-snapshot', baseUrl: 'https://blog.gcake119.com' };
+export const source = (id: string, patch: Partial<PublicSource> = {}): PublicSource => ({ source: 'local', id, title: id, href: `/posts/${id}/`, canonicalUrl: `https://blog.gcake119.com/posts/${id}/`, status: 'published', topics: ['workflow'], series: 'learning', html: '<h2 id="evidence">工作流程</h2><p>工作流程 自動化 錯誤恢復 排程</p>', ...patch });
 test('Local and imported articles share a slug', () => {
-    const c = buildPublicDiscovery([source('same'), source('same', { source: 'ithome', href: '/gcake-dev/series/ithome-2026/same/' })], config);
+    const c = buildPublicDiscovery([source('same'), source('same', { source: 'ithome', href: '/series/ithome-2026/same/' })], config);
     assert.equal(c.articles.length, 2);
     assert.equal(new Set(c.articles.map(a => a.articleId)).size, 2);
     assert.equal(search(c, 'same').total, 2);
@@ -19,7 +19,7 @@ test('Draft and future article exclusion', () => {
 test('Identical source rebuild and matching passage anchors', () => {
     const a = buildPublicDiscovery([source('a')], config), b = buildPublicDiscovery([source('a')], { ...config, sourceTree: 'fixture-tree' });
     assert.deepEqual(a, b);
-    assert.equal(a.passages[0].href, '/gcake-dev/posts/a/#evidence');
+    assert.equal(a.passages[0].href, '/posts/a/#evidence');
     assert.equal(a.passages[0].revision, a.articles[0].sourceRevision);
     assert.ok(a.passages.every(p => [...p.text].length <= 800));
 });
@@ -29,7 +29,7 @@ test('Interactive MDX is excluded without execution or hidden text', () => {
     assert.doesNotMatch(JSON.stringify(c.passages), /secret/);
 });
 test('Article becomes public, edits, renames, withdrawals and deletions refresh the release', () => {
-    const a = source('a', { html: '<p>oldword <a href="/gcake-dev/posts/b/">B</a></p>' }), b = source('b');
+    const a = source('a', { html: '<p>oldword <a href="/posts/b/">B</a></p>' }), b = source('b');
     const old = buildPublicDiscovery([a, b], config), edited = buildPublicDiscovery([{ ...a, title: 'newtitle', html: '<p>newword</p>' }, b], config), renamed = buildPublicDiscovery([source('renamed'), b], config), removed = buildPublicDiscovery([b], config);
     assert.notEqual(old.corpusId, edited.corpusId);
     assert.equal(search(edited, 'oldword').total, 0);
@@ -57,7 +57,7 @@ test('No usable terms remains searchable and technical punctuation stays distinc
     assert.ok(tokenize('C++ C# .NET').includes('c++'));
 });
 test('Citation creates backlink; recommendations never create citations', () => {
-    const c = buildPublicDiscovery([source('a', { html: '<p><a href="/gcake-dev/posts/b/#evidence">B</a><a href="https://gcake119.github.io/gcake-dev/posts/b/">B</a><a href="/gcake-dev/posts/a/">self</a><a href="javascript:bad">bad</a><a href="/gcake-dev/posts/hidden/">secret</a><a href="https://example.com/ref">Reference</a></p>' }), source('b'), source('c'), source('hidden', { status: 'draft' })], config);
+    const c = buildPublicDiscovery([source('a', { html: '<p><a href="/posts/b/#evidence">B</a><a href="https://blog.gcake119.com/posts/b/">B</a><a href="/posts/a/">self</a><a href="javascript:bad">bad</a><a href="/posts/hidden/">secret</a><a href="https://example.com/ref">Reference</a></p>' }), source('b'), source('c'), source('hidden', { status: 'draft' })], config);
     assert.deepEqual(c.connections['local:a'].outgoing, ['local:b']);
     assert.deepEqual(c.connections['local:b'].incoming, ['local:a']);
     assert.equal(c.connections['local:c'].incoming.length, 0);
@@ -98,7 +98,7 @@ test('Supported topic terms outrank incidental narrative words in recommendation
 });
 test('Field term frequencies reflect repeated evidence rather than vocabulary sets', () => { const c = buildPublicDiscovery([source('a', { html: '<p>recovery recovery recovery</p>' })], config); assert.equal(c.postings.recovery['local:a'].body, 3); });
 test('Bilingual explicit aliases retain source evidence', () => { const c = buildPublicDiscovery([source('a', { html: '<p>檢索增強生成（RAG）使用公開段落。</p>' })], config); assert.ok(c.aliases.some(a => a.short === 'rag' && a.full === '檢索增強生成')); });
-test('Invalid public metadata fails candidate instead of silently escaping the site', () => { for (const patch of [{ href: '/gcake-dev/../private/' }, { publishedAt: 'not-a-date' }, { title: ' ' }])
+test('Invalid public metadata fails candidate instead of silently escaping the site', () => { for (const patch of [{ href: '/../private/' }, { publishedAt: 'not-a-date' }, { title: ' ' }])
     assert.throws(() => buildPublicDiscovery([source('a', patch)], config)); });
 test('Content-addressed extraction reuses unchanged HTML and discards incompatible config cache', () => { const cache = new Map(); const a = buildPublicDiscovery([source('a')], config, cache); const entries = cache.size; assert.ok(entries > 0); const b = buildPublicDiscovery([source('a'), source('b')], config, cache); assert.equal(cache.size, entries); assert.equal(b.articles.length, 2); assert.deepEqual(a.passages[0].text, b.passages[0].text); });
 test('Compact keyword asset preserves ranking and excerpts after lazy passage hydration', async () => { const { lexicalAsset } = await import('../../src/lib/discovery/assets'); const full = buildPublicDiscovery([source('a', { html: '<p>workflow recovery recovery</p>' }), source('b')], config), compact = lexicalAsset(full); assert.ok(JSON.stringify(compact).length < JSON.stringify({ ...full, passages: [], connections: {} }).length); assert.deepEqual(search({ ...compact, passages: full.passages }, 'recovery'), search(full, 'recovery')); });
@@ -143,10 +143,10 @@ test('Shared narrative without a supported explanation does not create an empty 
 
 
 test('Distinct identities cannot share a normalized primary reading URL',()=>{
-    for(const href of ['/gcake-dev/posts/shared/','/gcake-dev/posts/shared','/gcake-dev/posts/shared/?view=reading#section']){
-        assert.throws(()=>buildPublicDiscovery([source('a',{href:'/gcake-dev/posts/shared/'}),source('b',{href})],config),/AMBIGUOUS_READING_URL/);
+    for(const href of ['/posts/shared/','/posts/shared','/posts/shared/?view=reading#section']){
+        assert.throws(()=>buildPublicDiscovery([source('a',{href:'/posts/shared/'}),source('b',{href})],config),/AMBIGUOUS_READING_URL/);
     }
-    const valid=buildPublicDiscovery([source('same'),source('same',{source:'ithome',href:'/gcake-dev/series/ithome-2026/same/'})],config);
+    const valid=buildPublicDiscovery([source('same'),source('same',{source:'ithome',href:'/series/ithome-2026/same/'})],config);
     assert.equal(new Set(valid.articles.map(a=>a.href)).size,2);
 });
 
@@ -157,7 +157,7 @@ test('Stable identity excludes restoration/build provenance but invalidates effe
     assert.equal(buildPublicDiscovery([{...base,topics:['a','b']}],config).corpusId,c.corpusId);
     for (const patch of [
         {html:'<p>new body</p>',sourceRevision:'new-body'}, {title:'new title'}, {description:'new description'},
-        {href:'/gcake-dev/posts/replacement/'}, {canonicalUrl:'https://example.com/new'},
+        {href:'/posts/replacement/'}, {canonicalUrl:'https://example.com/new'},
         {publishedAt:'2026-10-19T00:00:00Z'}, {topics:['c']}, {series:'new'}, {seriesTitle:'new series title'},
         {aliases:['https://example.com/alias']}, {interactive:true},
     ]) assert.notEqual(buildPublicDiscovery([{...base,...patch}],config).corpusId,c.corpusId,JSON.stringify(patch));
@@ -201,7 +201,7 @@ test('Equivalent completed snapshot restores retain search identity through actu
                 'astro:content':{getCollection:async()=>[],render:()=>{throw Error('no local articles');}},
                 marked:{Marked,Renderer},'node:fs/promises':{readFile:async()=>JSON.stringify(restored)},
                 'node:child_process':{execFileSync:()=>instant},
-                '../content/catalog':{loadReadingCatalog:async()=>({posts:articles.map((a:any)=>({...a,href:`/gcake-dev/series/ithome-2026/${a.slug}/`,date:a.publishedAt})),series:[]})},
+                '../content/catalog':{loadReadingCatalog:async()=>({posts:articles.map((a:any)=>({...a,href:`/series/ithome-2026/${a.slug}/`,date:a.publishedAt})),series:[]})},
                 '../content/external':external,'../content/publication':{publicationInstant:()=>new Date()},
                 '../../data/site':{site:{url:config.baseUrl}},'./build':{buildPublicDiscovery,digest},
                 '../../data/discovery/terminology-reviewed.json':{default:[]},

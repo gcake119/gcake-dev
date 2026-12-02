@@ -6,7 +6,7 @@ export function createWorker(dependencies: Dependencies) {
     const search = createSearchService(dependencies);
     return { async fetch(request: Request) {
             const origin = request.headers.get('Origin');
-            if (origin && origin !== 'https://gcake119.github.io')
+            if (origin && origin !== 'https://blog.gcake119.com')
                 return Response.json({ code: 'ORIGIN_NOT_ALLOWED', fallback: 'keyword', retryable: false }, { status: 403 });
             const response = request.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await search(request);
             if (origin) {
