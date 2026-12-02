@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Deploy main or perform approved read-only Secret acceptance
+        description: Deploy main, republish the reviewed blog domain migration, or check Secret access
         type: choice
         default: deploy
-        options: [deploy, secret-check]
+        options: [deploy, republish-blog-domain, secret-check]
       expected_sha:
         description: Exact reviewed feature SHA required for secret-check
         type: string
@@ -15,6 +15,11 @@ on:
 
 permissions:
   contents: read
+
+env:
+  BLOG_DEPLOYMENT_ID: '7517871702'
+  BLOG_DEPLOYMENT_SHA: 843e6c1072644c5be03496df8f62677449b8e74c
+  BLOG_PUBLICATION_TIME: '2026-11-03T11:48:33Z'
 
 concurrency:
   group: pages
@@ -26,6 +31,7 @@ jobs:
     permissions:
       contents: read
       pages: read
+      deployments: read
     if: github.event_name == 'workflow_dispatch' && inputs.mode != 'secret-check' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, Linux, X64, repo-gcake-dev]
     outputs:
@@ -36,8 +42,29 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Verify source of the published blog
+        if: inputs.mode == 'republish-blog-domain'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/pages/check-blog-deployment.sh
+      - name: Check out the pinned public source
+        if: inputs.mode == 'republish-blog-domain'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BLOG_DEPLOYMENT_SHA }}
+          path: published-blog
+          persist-credentials: false
       - id: source
-        run: echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [[ "$MODE" == republish-blog-domain ]]; then
+            revision=$(git -C published-blog rev-parse HEAD)
+            test "$revision" = "$BLOG_DEPLOYMENT_SHA"
+          else
+            revision=$(git rev-parse HEAD)
+          fi
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
       - name: Prepare isolated Mint tools
         run: bash scripts/ci/prepare-validation.sh prepare
       - name: Setup pnpm
@@ -50,18 +77,45 @@ jobs:
         with:
           node-version: 24
       - name: Install dependencies
+        if: inputs.mode != 'republish-blog-domain'
         run: pnpm install --frozen-lockfile
       - name: Validate editorial series
+        if: inputs.mode != 'republish-blog-domain'
         run: pnpm content:validate
       - name: Restore pinned completed iThome snapshot
+        if: inputs.mode != 'republish-blog-domain'
         run: pnpm content:restore:ithome
       - name: Build
+        if: inputs.mode != 'republish-blog-domain'
         run: pnpm build
         env:
           PUBLIC_SEARCH_ENDPOINT: ${{ vars.PUBLIC_SEARCH_ENDPOINT }}
           WEBSITE_ANALYTICS_ENABLED: 'true'
           CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ vars.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+      - name: Build and compare the two copies from the published SHA
+        if: inputs.mode == 'republish-blog-domain'
+        working-directory: published-blog
+        env:
+          PUBLICATION_NOW: ${{ env.BLOG_PUBLICATION_TIME }}
+          PUBLIC_SEARCH_ENDPOINT: ${{ vars.PUBLIC_SEARCH_ENDPOINT }}
+          WEBSITE_ANALYTICS_ENABLED: 'true'
+          CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ vars.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          mv dist "$RUNNER_TEMP/published-blog-before-domain"
+          git apply --check --unidiff-zero ../.github/pages/blog-domain-republish.patch
+          git apply --unidiff-zero ../.github/pages/blog-domain-republish.patch
+          pnpm build
+          NODE_PATH="$PWD/node_modules" node ../.github/pages/check-blog-output.cjs "$RUNNER_TEMP/published-blog-before-domain" dist
+          mv dist ../dist
+      - name: Recheck the last deployment before entering the Pages environment
+        if: inputs.mode == 'republish-blog-domain'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/pages/check-blog-deployment.sh
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Upload Pages artifact
@@ -86,10 +140,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_REVISION: ${{ needs.build.outputs.revision }}
+          MODE: ${{ inputs.mode }}
           REPOSITORY: ${{ github.repository }}
         run: |
           current=$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          test "$current" = "$SOURCE_REVISION"
+          if [[ "$MODE" == republish-blog-domain ]]; then
+            test "$current" = "$GITHUB_SHA"
+            test "$SOURCE_REVISION" = "$BLOG_DEPLOYMENT_SHA"
+          else
+            test "$current" = "$SOURCE_REVISION"
+          fi
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
