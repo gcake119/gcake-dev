@@ -483,7 +483,7 @@ test('publication-history-empty: missing Pages history is presented as no record
 
 
 test('current Pages actual template shows saved publication, deployment and public verification separately with historical Taipei time',async()=>{
- const pagesSummary={label:'已有公開驗證紀錄',deployment:'網站已部署',verification:'文章與 RSS 已驗證',verifiedAt:'2026/10/19 08:46（台北）',url:'https://gcake119.github.io/gcake-dev/posts/acceptance/'};const doc=await render('./App.vue',{workspaceMode:'post',selectedPost:post,pagesSummary});const target=doc.querySelector('.target-grid')!;assert.match(target.textContent!,/已有公開驗證紀錄/);assert.match(target.textContent!,/部署：網站已部署/);assert.match(target.textContent!,/公開驗證：文章與 RSS 已驗證/);assert.match(target.textContent!,/2026\/10\/19 08:46/);assert.match(target.textContent!,/已保存.*不會重新驗證/s);assert.equal(target.querySelector('a')?.getAttribute('href'),pagesSummary.url);
+ const pagesSummary={label:'已有公開驗證紀錄',deployment:'網站已部署',verification:'文章與 RSS 已驗證',verifiedAt:'2026/10/19 08:46（台北）',url:'https://blog.gcake119.com/posts/acceptance/'};const doc=await render('./App.vue',{workspaceMode:'post',selectedPost:post,pagesSummary});const target=doc.querySelector('.target-grid')!;assert.match(target.textContent!,/已有公開驗證紀錄/);assert.match(target.textContent!,/部署：網站已部署/);assert.match(target.textContent!,/公開驗證：文章與 RSS 已驗證/);assert.match(target.textContent!,/2026\/10\/19 08:46/);assert.match(target.textContent!,/已保存.*不會重新驗證/s);assert.equal(target.querySelector('a')?.getAttribute('href'),pagesSummary.url);
 });
 test('actual Pages reply is stored for selected article and cleared before another failed read',async()=>{
  await withActualWorkspace(async s=>{globalThis.fetch=async()=>Response.json({states:[],pages:{state:'verified-public',source:'release-queue'}});await s.loadPublicationStates();assert.equal(s.pagesStatus.value.state,'verified-public');globalThis.fetch=async()=>Response.json({error:{message:'查詢失敗'}},{status:503});await s.loadPublicationStates({...s.selectedPost.value,slug:'next'});assert.equal(s.pagesStatus.value,undefined);assert.equal(s.publicationMessage.value,'查詢失敗');});
@@ -507,7 +507,7 @@ test('publication history ignores earlier replies after a newer article query co
 
 for(const timing of ['completed','late-success','late-error']) test(`new-draft-publication-isolation: ${timing} old Pages evidence cannot appear on an unsaved draft`,async()=>{
  await withActualWorkspace(async s=>{
-  const old=()=>Response.json({states:[{postSlug:'acceptance',target:'github_pages',status:'verified'}],pages:{source:'release-queue',state:'verified-public',historyCount:1,deployment:{state:'deployed'},verification:{state:'verified',verifiedAt:'2026-10-19T00:46:59Z',publicUrl:'https://gcake119.github.io/gcake-dev/posts/acceptance/'}}});
+  const old=()=>Response.json({states:[{postSlug:'acceptance',target:'github_pages',status:'verified'}],pages:{source:'release-queue',state:'verified-public',historyCount:1,deployment:{state:'deployed'},verification:{state:'verified',verifiedAt:'2026-10-19T00:46:59Z',publicUrl:'https://blog.gcake119.com/posts/acceptance/'}}});
   let reply!:(value:Response)=>void;
   globalThis.fetch=timing==='completed'?async()=>old():()=>new Promise(resolve=>{reply=resolve;});
   const reading=s.loadPublicationStates();if(timing==='completed')await reading;

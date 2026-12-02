@@ -5,7 +5,7 @@ import { buildPublicDiscovery } from '../../src/lib/discovery/build';
 import { search } from '../../src/lib/discovery/search';
 import { createSearchService, approvedModel, type SearchPolicy } from '../../apps/search-worker/src/service';
 import { MemoryAdmission } from '../../apps/search-worker/src/admission';
-const build = (html: string) => buildPublicDiscovery([{ source: 'local', id: 'a', title: 'A', status: 'published', href: '/gcake-dev/posts/a/', canonicalUrl: 'https://gcake119.github.io/gcake-dev/posts/a/', topics: [], html }], { now: '2026-10-21T00:00:00Z', sourceTree: 'tree', snapshotDigest: 'snapshot', baseUrl: 'https://gcake119.github.io/gcake-dev' });
+const build = (html: string) => buildPublicDiscovery([{ source: 'local', id: 'a', title: 'A', status: 'published', href: '/posts/a/', canonicalUrl: 'https://blog.gcake119.com/posts/a/', topics: [], html }], { now: '2026-10-21T00:00:00Z', sourceTree: 'tree', snapshotDigest: 'snapshot', baseUrl: 'https://blog.gcake119.com' });
 test('Stage changed-only content, read-after-write readiness and verified deployed promotion', async () => { const a = build('<p>oldword</p>'), b = build('<p>newword</p>'); let embedded = 0; const adapter = { embed: async () => { embedded++; return Array.from({ length: 1024 }, () => 1); }, upsert: async () => { }, ready: async () => true }; const cache = new Map(); const first = await stageRelease(a, 'model-v1', adapter, cache, 5000000); assert.equal(embedded, a.passages.length); await stageRelease(a, 'model-v1', adapter, cache, 5000000); assert.equal(embedded, a.passages.length); const next = await stageRelease(b, 'model-v1', adapter, cache, 5000000); assert.ok(embedded > a.passages.length); assert.equal(promoteRelease(next, a.corpusId, 'model-v1'), null); assert.equal(promoteRelease(next, b.corpusId, 'model-v1'), b.corpusId); assert.equal(promoteRelease({ ...first, ready: false }, a.corpusId, 'model-v1'), null); });
 test('Storage limits include initial, staged and retained indexes; failed enrichment preserves static release', async () => { const a = build('<p>public</p>'); let calls = 0; await assert.rejects(stageRelease(a, 'model-v1', { embed: async () => { calls++; return Array.from({ length: 1024 }, () => 1); }, upsert: async () => { }, ready: async () => true }, new Map(), 0)); assert.equal(calls, 0); });
 
@@ -30,9 +30,9 @@ test('Promotion requires matching document and query model configuration and dim
 });
 
 test('Offline publication rehearsal joins staged, deployed and active releases across add edit rename and withdrawal',async()=>{
-    const make=(id:string,html:string)=>({source:'local',id,title:id,status:'published',href:`/gcake-dev/posts/${id}/`,canonicalUrl:`https://gcake119.github.io/gcake-dev/posts/${id}/`,topics:['workflow'],html});
+    const make=(id:string,html:string)=>({source:'local',id,title:id,status:'published',href:`/posts/${id}/`,canonicalUrl:`https://blog.gcake119.com/posts/${id}/`,topics:['workflow'],html});
     const a=make('a','<p>stable workflow</p>'),b=make('b','<p>old recovery</p>'),edited=make('b','<p>new retries</p>'),renamed=make('c','<p>new retries</p>');
-    const config={now:'2026-10-21T00:00:00Z',sourceTree:'fixture',snapshotDigest:'fixture',baseUrl:'https://gcake119.github.io/gcake-dev'};
+    const config={now:'2026-10-21T00:00:00Z',sourceTree:'fixture',snapshotDigest:'fixture',baseUrl:'https://blog.gcake119.com'};
     const releases=[[a],[a,b],[a,edited],[a,renamed],[a]].map(sources=>buildPublicDiscovery(sources,config));
     const uploaded=new Map<string,{id:string;articleId:string;revision:string}[]>(),cache=new Map<string,number[]>();
     let stableEmbeddings=0,totalEmbeddings=0;

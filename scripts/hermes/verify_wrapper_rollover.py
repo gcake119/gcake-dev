@@ -16,7 +16,7 @@ from stage_cron_context import patch_source,SOURCE_SHA256
 from verify_gateway_isolated import environment,sandbox,stop,digest
 
 ORIGINAL_WRAPPER_SHA='f3d1868862188c77ccc6c6f8bfb20c14ac9d2fd6354072943194e0bc11c60e46'
-SITE='https://gcake119.github.io/gcake-dev/'
+SITE='https://blog.gcake119.com/'
 
 TRANSPORT='''import io,json,os,urllib.request
 from pathlib import Path

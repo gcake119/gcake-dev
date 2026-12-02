@@ -1,7 +1,7 @@
 import unittest, tempfile
 from pathlib import Path
 from rss_poller import Poller, verify_page
-BASE='https://gcake119.github.io/gcake-dev/'
+BASE='https://blog.gcake119.com/'
 def feed(slugs):
  return '<rss><channel>'+''.join(f'<item><title>{s}</title><link>{BASE}posts/{s}/</link><guid>{BASE}posts/{s}/</guid><pubDate>Mon, 12 Oct 2026 07:00:00 +0800</pubDate></item>' for s in slugs)+'</channel></rss>'
 def page(slug):

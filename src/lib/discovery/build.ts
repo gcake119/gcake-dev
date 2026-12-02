@@ -76,9 +76,12 @@ export function buildPublicDiscovery(sources: PublicSource[], config: ReleaseCon
             throw new Error('AMBIGUOUS_READING_URL');
         readingIds.set(key, articleId);
     }
+    const readingBase = new URL(config.baseUrl);
+    const readingPathPrefix = readingBase.pathname.replace(/\/$/, '') + '/';
     for (const s of eligible) {
         const articleId = `${s.source}:${s.id}`;
-        if (c.articles.some(a => a.articleId === articleId) || !s.title.trim() || !s.href.startsWith(new URL(config.baseUrl).pathname + '/') || !new URL(s.href, config.baseUrl).pathname.startsWith(new URL(config.baseUrl).pathname + '/') || !safeUrl(s.href, config.baseUrl) || !safeUrl(s.canonicalUrl, config.baseUrl))
+        const readingUrl = safeUrl(s.href, config.baseUrl);
+        if (c.articles.some(a => a.articleId === articleId) || !s.title.trim() || !s.href.startsWith(readingPathPrefix) || readingUrl?.origin !== readingBase.origin || readingUrl.pathname !== s.href || !safeUrl(s.canonicalUrl, config.baseUrl))
             throw new Error('INVALID_PUBLIC_SOURCE');
         const revision = digest({ source: s.sourceRevision ?? s.html, title: s.title, description: s.description, topics: s.topics, href: s.href, canonical: s.canonicalUrl, series: s.series, date: s.publishedAt });
         const html = s.interactive ? '' : s.html, extracted = extract(html, digest([html, configurationDigest]), extractionCache);

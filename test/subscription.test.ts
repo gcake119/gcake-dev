@@ -19,7 +19,7 @@ function subscription(html: string) {
   assert.match(section, /aria-labelledby="subscription-heading"/);
   assert.match(section, /id="subscription-heading"/);
   assert.match(section, /href="https:\/\/gcakedev\.substack\.com\/subscribe"/);
-  assert.match(section, /href="\/gcake-dev\/rss\.xml"/);
+  assert.match(section, /href="\/rss\.xml"/);
   assert.match(section, /電子報（Substack）/);
   assert.match(section, /RSS/);
   assert.equal((section.match(/<a\b/g) ?? []).length, 2);

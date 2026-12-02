@@ -1,7 +1,7 @@
 import { manifestDeadlineMs, sourceDeadlineMs } from '../../../src/lib/discovery/deadlines';
 import { SearchFailure } from './diagnostics';
 import type { Corpus, Passage } from '../../../src/lib/discovery/types';
-export const manifestUrl = 'https://gcake119.github.io/gcake-dev/discovery-manifest.json';
+export const manifestUrl = 'https://blog.gcake119.com/discovery-manifest.json';
 export async function sha256(text: string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))).map(b => b.toString(16).padStart(2, '0')).join(''); }
 async function textBounded(response: Response, limit = 8 * 1024 * 1024) {
     if (!response.ok || response.redirected)
@@ -58,7 +58,7 @@ async function publicManifest(fetcher: typeof fetch, signal: AbortSignal): Promi
         if (typeof a?.href !== 'string' || !/^\w{64}$/.test(a?.digest)) throw new SearchFailure('invalid_response', 'INVALID_ASSET');
         let url: URL;
         try { url = new URL(a.href, manifestUrl); } catch { throw new SearchFailure('invalid_response', 'INVALID_ASSET'); }
-        if (url.origin !== new URL(manifestUrl).origin || url.pathname !== `/gcake-dev/discovery/${m.corpusId}/${kind}.json` || url.search || url.hash)
+        if (url.origin !== new URL(manifestUrl).origin || url.pathname !== `/discovery/${m.corpusId}/${kind}.json` || url.search || url.hash)
             throw new SearchFailure('invalid_response', 'INVALID_ASSET');
     }
     return m;

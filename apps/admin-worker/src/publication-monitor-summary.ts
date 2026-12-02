@@ -100,7 +100,7 @@ export async function publicationSummary(db: ReleaseDatabase, catalogue: Publica
       const series = membership[0];
       const base = {
         articleId: post.slug,
-        canonicalUrl: `https://gcake119.github.io/gcake-dev/posts/${post.slug}/`,
+        canonicalUrl: `https://blog.gcake119.com/posts/${post.slug}/`,
         kind: series ? 'series' : 'standalone',
         ...(series ? { seriesId: series.slug, readingPosition: series.sections.flatMap(s => s.posts).findIndex(p => p.slug === post.slug) + 1 } : {}),
       };

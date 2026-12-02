@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { restoreCompletedSnapshot } from './ithome-sync';
 
-const savedSnapshot = 'https://gcake119.github.io/gcake-dev/ithome-snapshot.json';
+const savedSnapshot = 'https://blog.gcake119.com/ithome-snapshot.json';
 export async function restoreCompletedSnapshotFile(options: {
   output: string;
   manifest: unknown;

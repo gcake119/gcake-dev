@@ -42,18 +42,21 @@ test('production HTML measures every reading page once and excludes development/
       assert.ok(bootstrap, `Missing analytics on ${path.relative(production, file)}`);
       assert.equal(document.querySelectorAll('#gcake-web-analytics').length, 1);
       assert.equal(document.head.querySelectorAll('meta[name="google-site-verification"]').length, 1);
-      assert.equal(document.querySelector('link[rel="canonical"]')?.getAttribute('href')?.startsWith('https://gcake119.github.io/'), true);
-      runInNewContext(bootstrap.textContent!, { document, location: new URL('https://gcake119.github.io/gcake-dev/posts/example/') });
-      runInNewContext(bootstrap.textContent!, { document, location: new URL('https://gcake119.github.io/gcake-dev/posts/example/') });
+      const canonicalBase = file.includes('/series/ithome-2026/day-')
+        ? 'https://gcake119.github.io/ithome-2026/'
+        : 'https://blog.gcake119.com/';
+      assert.ok(document.querySelector('link[rel="canonical"]')?.getAttribute('href')?.startsWith(canonicalBase), file);
+      runInNewContext(bootstrap.textContent!, { document, location: new URL('https://blog.gcake119.com/posts/example/') });
+      runInNewContext(bootstrap.textContent!, { document, location: new URL('https://blog.gcake119.com/posts/example/') });
       const scripts = document.querySelectorAll(`script[src="${beacon}"]`);
       assert.equal(scripts.length, 1);
       assert.equal(scripts[0].getAttribute('type'), 'module');
       assert.equal(JSON.parse(scripts[0].getAttribute('data-cf-beacon')!).token, token);
     }
     const home = await readFile(path.join(production, 'index.html'), 'utf8');
-    for (const url of ['http://localhost:4321/gcake-dev/', 'http://127.0.0.1:4321/gcake-dev/',
-      'https://preview.example/gcake-dev/', 'https://gcake119.github.io/ithome-2026/',
-      'https://gcake119.github.io/gcake-dev-preview/', 'http://gcake119.github.io/gcake-dev/']) {
+    for (const url of ['http://localhost:4321/', 'http://127.0.0.1:4321/',
+      'https://preview.example/', 'https://gcake119.github.io/ithome-2026/',
+      'https://blog.gcake119.com-preview/', 'http://blog.gcake119.com/']) {
       const { document } = parseHTML(home);
       runInNewContext(document.querySelector('#gcake-web-analytics')!.textContent!, { document, location: new URL(url) });
       assert.equal(document.querySelectorAll(`script[src="${beacon}"]`).length, 0, url);

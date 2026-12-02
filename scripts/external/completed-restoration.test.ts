@@ -19,7 +19,7 @@ test('the restoration command uses the saved completed snapshot and atomically r
     await restoreCompletedSnapshotFile({output,manifest:pin,fetchText:async url=>{urls.push(url);return JSON.stringify(snapshot);}});
     const result=JSON.parse(await readFile(output,'utf8'));
     assert.equal(result.posts.length,30);assert.equal(result.publicationState,'completed');assert.equal(result.revision,pin.revision);
-    assert.deepEqual(urls,['https://gcake119.github.io/gcake-dev/ithome-snapshot.json']);
+    assert.deepEqual(urls,['https://blog.gcake119.com/ithome-snapshot.json']);
     assert.deepEqual(await readdir(dir),['snapshot.json']);
   } finally {await rm(dir,{recursive:true,force:true});}
 });
@@ -34,7 +34,7 @@ test('unavailable, active, incomplete, changed revision and body/hash tampering 
     for(const value of values) {
       let requests=0;
       await assert.rejects(restoreCompletedSnapshotFile({output,manifest:pin,fetchText:async url=> {
-        requests++;assert.equal(url,'https://gcake119.github.io/gcake-dev/ithome-snapshot.json');
+        requests++;assert.equal(url,'https://blog.gcake119.com/ithome-snapshot.json');
         if(value===null)throw new Error('HTTP 503');return typeof value==='string'?value:JSON.stringify(value);
       }}));
       assert.equal(requests,1);assert.equal(await readFile(output,'utf8'),before);assert.deepEqual(await readdir(dir),['snapshot.json']);
@@ -51,7 +51,7 @@ test('the actual restoration CLI exits nonzero on bad snapshot before a followin
     await writeFile(path.join(dir,'src/data/external/ithome-2026.completed-manifest.json'),JSON.stringify(pin));
     await writeFile(output,'previous-local-snapshot');
     const fake=path.join(dir,'fetch.mjs');
-    await writeFile(fake, `globalThis.fetch=async url=>{if(url!=='https://gcake119.github.io/gcake-dev/ithome-snapshot.json')throw new Error('source request forbidden');return Response.json(${JSON.stringify({...snapshot,publicationState:'active',posts:snapshot.posts.slice(0,19)})});};`);
+    await writeFile(fake, `globalThis.fetch=async url=>{if(url!=='https://blog.gcake119.com/ithome-snapshot.json')throw new Error('source request forbidden');return Response.json(${JSON.stringify({...snapshot,publicationState:'active',posts:snapshot.posts.slice(0,19)})});};`);
     const runner=fileURLToPath(new URL('./restore-completed-ithome-2026.ts',import.meta.url));
     const result=spawnSync(process.execPath,['--import',import.meta.resolve('tsx'),'--import',fake,runner],{cwd:dir,encoding:'utf8'});
     assert.notEqual(result.status,0);assert.match(result.stderr,/completed|Invalid input/);

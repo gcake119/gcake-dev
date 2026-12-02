@@ -15,7 +15,7 @@ const evidenceRun=await createPreviewEvidence(resolve('output/discovery/local-pr
 const evidence=evidenceRun.path;
 const manifestText=await readFile(join(root,'discovery-manifest.json'),'utf8'),manifest=JSON.parse(manifestText),plan=JSON.parse(await readFile(join(experiment,'plan.json'),'utf8'));
 // UI-only rebuilds can change the manifest; source/corpus/config and each asset must still match the pinned vector space.
-const asset=async(kind:string)=>{const href=manifest.assets[kind].href;assert.ok(href.startsWith('/gcake-dev/discovery/')&&!href.includes('..'));const path=await realpath(join(root,href.replace('/gcake-dev/','')));assert.ok(path.startsWith(root+sep));const text=await readFile(path,'utf8');assert.equal(digest(text),manifest.assets[kind].digest);return JSON.parse(text);};
+const asset=async(kind:string)=>{const href=manifest.assets[kind].href;assert.ok(href.startsWith('/discovery/')&&!href.includes('..'));const path=await realpath(join(root,href.slice(1)));assert.ok(path.startsWith(root+sep));const text=await readFile(path,'utf8');assert.equal(digest(text),manifest.assets[kind].digest);return JSON.parse(text);};
 const corpus:Corpus=await asset('index');corpus.passages=await asset('passages');
 assert.equal(corpus.corpusId,manifest.corpusId);assert.equal(corpus.corpusId,plan.corpusId);assert.equal(corpus.configurationDigest,plan.configurationDigest);
 const profile:PinnedModel={name:'bge-m3:latest',dimensions:1024,format:'plain-title-text-v1',digest:'7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab'};
@@ -47,7 +47,7 @@ const server=createServer(async(req,res)=>{
     try{
         if(req.headers.host!==new URL(origin).host||(req.headers.origin&&req.headers.origin!==origin)){reply(403,'LOOPBACK_ORIGIN_ONLY');return;}
         const url=new URL(req.url??'/',origin);
-        if(url.pathname==='/gcake-dev/local-search'){
+        if(url.pathname==='/local-search'){
             counts.semanticRequests++;
             if(req.method!=='POST'){reply(405,'POST_ONLY');return;}
             const chunks:Buffer[]=[];let size=0;
@@ -57,8 +57,7 @@ const server=createServer(async(req,res)=>{
             reply(response.status,await response.text(),'application/json; charset=utf-8');return;
         }
         if(!['GET','HEAD'].includes(req.method??'')){reply(405,'READ_ONLY');return;}
-        if(!url.pathname.startsWith('/gcake-dev/')){reply(404,'NOT_FOUND');return;}
-        const relative=decodeURIComponent(url.pathname.slice('/gcake-dev/'.length));
+        const relative=decodeURIComponent(url.pathname.slice(1));
         let path=await realpath(join(root,relative));if(!path.startsWith(root+sep)&&path!==root)throw Error('PATH_BOUNDARY');
         if((await stat(path)).isDirectory())path=await realpath(join(path,'index.html'));
         if(!path.startsWith(root+sep))throw Error('PATH_BOUNDARY');
@@ -72,7 +71,7 @@ await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.li
 origin='http://127.0.0.1:'+(server.address() as {port:number}).port;
 const identity={origin,corpusId:corpus.corpusId,configurationDigest:corpus.configurationDigest,manifestDigest:digest(manifestText),model:profile,space:index.space,articles:corpus.articles.length,passages:index.items.length,documentEmbeddings:0,loadedBefore:before.loaded,startedAt:new Date().toISOString(),sourceDigests:Object.fromEntries(await Promise.all(['scripts/discovery/local-preview.ts','scripts/discovery/local-search.ts','scripts/discovery/ollama.ts','scripts/discovery/preview-evidence.ts'].map(async p=>[p,digest(await readFile(p,'utf8'))])))};
 await save('started.json',identity);
-console.log(JSON.stringify({status:'READY',url:origin+'/gcake-dev/search/',evidence,commands:'pause | resume | status | stop',...counts}));
+console.log(JSON.stringify({status:'READY',url:origin+'/search/',evidence,commands:'pause | resume | status | stop',...counts}));
 const input=createInterface({input:process.stdin});
 const lifetime=setTimeout(()=>void stop('lifetime'),30*60*1000);
 async function stop(reason:string){

@@ -3,7 +3,7 @@ from pathlib import Path
 from rss_monitor import Monitor, parse_feed, verify_page
 from email.utils import parsedate_to_datetime
 BASE=parsedate_to_datetime('Mon, 12 Oct 2026 00:00:00 GMT').timestamp()
-SITE='https://gcake119.github.io/gcake-dev/'
+SITE='https://blog.gcake119.com/'
 def feed(items):
  return '<rss><channel>'+''.join(f'<item><title>{title}</title><link>{SITE}posts/{slug}/</link><guid>{guid}</guid><pubDate>Mon, 12 Oct 2026 00:00:00 GMT</pubDate></item>' for slug,title,guid in items)+'</channel></rss>'
 class Tests(unittest.TestCase):

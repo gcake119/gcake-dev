@@ -22,7 +22,7 @@ class Wrapper(unittest.TestCase):
         self.db=self.root/'state.sqlite'
         with closing(sqlite3.connect(self.db)) as conn,conn:
             conn.executescript('CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE outbox(url TEXT PRIMARY KEY,guid TEXT,status TEXT NOT NULL);')
-            conn.executemany('INSERT INTO meta VALUES(?,?)',[('initialized','1'),('mode','live'),('site','https://gcake119.github.io/gcake-dev/')])
+            conn.executemany('INSERT INTO meta VALUES(?,?)',[('initialized','1'),('mode','live'),('site','https://blog.gcake119.com/')])
         self.legacy=self.root/'legacy.env';self.legacy.write_text('HERMES_RSS_NOTIFY_ENABLED=true\n')
         self.summary=self.root/'summary.env';self.summary.write_text("PUBLICATION_MONITOR_SUMMARY_URL=https://fixture.invalid/api/v1/monitoring/publications\nPUBLICATION_MONITOR_READ_SECRET=fixture-canary-private\n")
         self.env=dict(PATH='/usr/bin:/bin',HERMES_CRON_JOB_ID='test-job',HERMES_CRON_EXECUTION_ID='test-execution',HERMES_CRON_SCHEDULED_INSTANT=datetime.fromtimestamp(__import__('time').time()-10,timezone.utc).isoformat())

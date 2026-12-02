@@ -15,9 +15,9 @@ test('full mode preserves portable Markdown and records assets', async () => {
 
   assert.equal(publication.distributionMode, 'full');
   assert.match(publication.body, /complete portable article/);
-  assert.match(publication.body, /https:\/\/gcake119.github.io\/gcake-dev\/posts\/portable-markdown\//);
+  assert.match(publication.body, /https:\/\/blog\.gcake119\.com\/posts\/portable-markdown\//);
   assert.deepEqual(publication.assets, [{ source: './diagram.png', alt: 'Diagram' }]);
-  assert.equal(publication.canonicalUrl, 'https://gcake119.github.io/gcake-dev/posts/portable-markdown/');
+  assert.equal(publication.canonicalUrl, 'https://blog.gcake119.com/posts/portable-markdown/');
   assert.equal(publication.publishedAt, '2026-10-10T00:00:00.000Z');
 });
 
@@ -31,7 +31,7 @@ test('interactive-summary uses only the authored fallback and canonical link', a
 
   assert.equal(publication.distributionMode, 'interactive-summary');
   assert.match(publication.body, /source-controlled fallback/);
-  assert.match(publication.body, /https:\/\/gcake119.github.io\/gcake-dev\/posts\/interactive\//);
+  assert.match(publication.body, /https:\/\/blog\.gcake119\.com\/posts\/interactive\//);
   assert.doesNotMatch(publication.body, /<Demo|import Demo/);
   assert.deepEqual(publication.assets, [{ source: 'https://example.com/static-result.png', alt: 'Static result' }]);
 });

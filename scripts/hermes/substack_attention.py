@@ -103,7 +103,7 @@ def atomic_receipt(file,value):
 def message(issues):
     lines=[f'Substack 有 {len(issues)} 項前景待辦。背景僅觀察，不會操作 Chrome。']
     for issue in issues[:8]:
-        lines.extend(['',issue['slug'][:80],REASONS[issue['code']],'https://gcake119.github.io/gcake-dev/posts/'+issue['slug']+'/'])
+        lines.extend(['',issue['slug'][:80],REASONS[issue['code']],'https://blog.gcake119.com/posts/'+issue['slug']+'/'])
     if len(issues)>8:lines.extend(['',f'另有 {len(issues)-8} 項，請查看同步結果。'])
     return '\n'.join(lines)
 

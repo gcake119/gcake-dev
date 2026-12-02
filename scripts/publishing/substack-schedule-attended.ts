@@ -33,7 +33,7 @@ export class AttendedScheduleProvider implements ScheduleProvider {
   if(mutation)await this.beforeDispatch?.();
   if(mutation&&(!state.intent||state.intent.action!==mutation||state.remoteId!==id))throw Error('SUBSTACK_SCHEDULE_INTENT_REQUIRED');
   const source=this.request.source;
-  const article=source?.article??{slug:this.request.slug,sourceRevision:state.sourceRevision??'',title:'',body:'',canonicalUrl:'https://gcake119.github.io/gcake-dev/posts/'+this.request.slug+'/',assets:[]};
+  const article=source?.article??{slug:this.request.slug,sourceRevision:state.sourceRevision??'',title:'',body:'',canonicalUrl:'https://blog.gcake119.com/posts/'+this.request.slug+'/',assets:[]};
   const r:ScheduleExchangeRequest={exchangeVersion:2,policyVersion:SCHEDULE_POLICY,scheduleId:state.scheduleId,sourceCommit:source?.sourceCommit,action,operation:this.request.operation,article,remote:id?{id,url:'https://gcakedev.substack.com/publish/post/'+id}:undefined,delivery:{email:action==='schedule-arm',appInbox:action==='schedule-arm'},audience:'everyone',timeZone:'Asia/Taipei',intentId:state.intent?.id,recordVersion:state.version,...(action==='schedule-arm'?{slot:this.request.slot}:{}),...extra};
   const result=await this.exchange(r);validateScheduleReply(r,result,this.verifiedExpected);return result;
  }

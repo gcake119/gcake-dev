@@ -72,7 +72,7 @@ class PublicReader:
 
     def allow_site(self, site):
         u = urllib.parse.urlsplit(site)
-        if u.scheme != 'https' or u.netloc != 'gcake119.github.io' or u.query or u.fragment or u.path != '/gcake-dev':
+        if u.scheme != 'https' or u.netloc != 'blog.gcake119.com' or u.query or u.fragment or u.path != '':
             raise ValueError('unapproved site')
         self.site = site
 
@@ -360,7 +360,7 @@ def members(source):
 
 
 def quoted_setting(source, key):
-    values = re.findall(r'(?<![\w])' + re.escape(key) + r"\s*:\s*(['\"])([^'\"\n]+)\1", source)
+    values = re.findall(r'(?<![\w])' + re.escape(key) + r"\s*:\s*(['\"])([^'\"\n]*)\1", source)
     if len(values) != 1: raise ValueError('unsupported or ambiguous setting: ' + key)
     return values[0][1]
 
@@ -569,9 +569,9 @@ class Verifier:
             config = self.git.source(sha, 'astro.config.mjs')
             site = quoted_setting(config, 'site').rstrip('/') + quoted_setting(config, 'base').rstrip('/')
             site_source = self.git.source(sha, 'src/data/site.ts')
-            if quoted_setting(site_source, 'url').rstrip('/') != site or quoted_setting(site_source, 'basePath') != quoted_setting(config, 'base'):
+            if quoted_setting(site_source, 'url').rstrip('/') != site or quoted_setting(site_source, 'basePath').rstrip('/') != quoted_setting(config, 'base').rstrip('/'):
                 raise EvidenceUnavailable('公開站台設定不一致')
-            if not re.fullmatch(r'https://gcake119\.github\.io/gcake-dev', site): raise EvidenceUnavailable('站台不在核准公開origin')
+            if not re.fullmatch(r'https://blog\.gcake119\.com', site): raise EvidenceUnavailable('站台不在核准公開origin')
             loader = self.git.source(sha, 'src/content.config.ts')
             slug_rule = self.git.source(sha, 'src/lib/content/local-posts.ts')
             if 'generateId: ({ entry }) => localPostSlugFromEntry(entry)' not in loader or "entry.split(/[\\\\/]/).at(-1)" not in slug_rule or "filename.replace(MARKDOWN_EXTENSION, '')" not in slug_rule:

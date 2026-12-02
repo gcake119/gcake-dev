@@ -10,7 +10,7 @@ import { buildPublicDiscovery } from '../../src/lib/discovery/build';
 import { createRequire } from 'node:module';
 import { deployedReader, manifestUrl } from '../../apps/search-worker/src/deployed';
 test('Fixed deployed manifest rejects malicious asset URLs before fetching external content', async () => { const calls: string[] = []; const read = deployedReader(async (input) => { calls.push(String(input)); return Response.json({ schemaVersion: 1, corpusId: 'a'.repeat(64), assets: { index: { href: 'https://evil.invalid/corpus', digest: 'a'.repeat(64) } } }); }); await assert.rejects(read(new AbortController().signal)); assert.deepEqual(calls, [manifestUrl]); });
-test('Manifest digest mismatch is rejected', async () => { let calls = 0; const read = deployedReader(async () => ++calls === 1 ? Response.json({ schemaVersion: 1, corpusId: 'a'.repeat(64), assets: { index: { href: '/gcake-dev/discovery/' + 'a'.repeat(64) + '/index.json', digest: '0'.repeat(64) }, passages: { href: '/gcake-dev/discovery/' + 'a'.repeat(64) + '/passages.json', digest: '0'.repeat(64) } } }) : Response.json({})); await assert.rejects(read(new AbortController().signal), /DIGEST/); });
+test('Manifest digest mismatch is rejected', async () => { let calls = 0; const read = deployedReader(async () => ++calls === 1 ? Response.json({ schemaVersion: 1, corpusId: 'a'.repeat(64), assets: { index: { href: '/discovery/' + 'a'.repeat(64) + '/index.json', digest: '0'.repeat(64) }, passages: { href: '/discovery/' + 'a'.repeat(64) + '/passages.json', digest: '0'.repeat(64) } } }) : Response.json({})); await assert.rejects(read(new AbortController().signal), /DIGEST/); });
 test('Admission SQL enforces durable verified-window caps atomically', async () => {
     const { DatabaseSync } = await import('node:sqlite');
     const db = new DatabaseSync(':memory:');
@@ -30,14 +30,14 @@ test('Admission SQL enforces durable verified-window caps atomically', async () 
 
 test('Evaluation follows empty, sparse, growing and withdrawn public evidence without quotas', async () => {
     const root = await mkdtemp(join(tmpdir(), 'gcake-discovery-sample-'));
-    const source = (id: string, html: string) => ({ source: 'local', id, title: id, href: `/gcake-dev/posts/${id}/`, canonicalUrl: `https://gcake119.github.io/gcake-dev/posts/${id}/`, status: 'published', topics: [], html });
+    const source = (id: string, html: string) => ({ source: 'local', id, title: id, href: `/posts/${id}/`, canonicalUrl: `https://blog.gcake119.com/posts/${id}/`, status: 'published', topics: [], html });
     const a = source('a', '<p>工作流程</p>'), b = source('b', '<p>Retrieval-Augmented Generation（RAG）</p>');
     try {
         await mkdir(join(root, 'dist'), { recursive: true });
         await mkdir(join(root, 'test/discovery'), { recursive: true });
         for (const sources of [[], [a], [a, b], [a]]) {
-            const c = buildPublicDiscovery(sources, { now: '2026-10-21T00:00:00Z', sourceTree: 'test', snapshotDigest: 'test', baseUrl: 'https://gcake119.github.io/gcake-dev' });
-            const assets = Object.fromEntries(['index', 'passages', 'connections'].map(kind => [kind, { href: `/gcake-dev/${kind}.json` }]));
+            const c = buildPublicDiscovery(sources, { now: '2026-10-21T00:00:00Z', sourceTree: 'test', snapshotDigest: 'test', baseUrl: 'https://blog.gcake119.com' });
+            const assets = Object.fromEntries(['index', 'passages', 'connections'].map(kind => [kind, { href: `/${kind}.json` }]));
             await writeFile(join(root, 'dist/discovery-manifest.json'), JSON.stringify({ corpusId: c.corpusId, configurationDigest: c.configurationDigest, assets }));
             for (const [kind, data] of Object.entries({ index: c, passages: c.passages, connections: c.connections })) await writeFile(join(root, `dist/${kind}.json`), JSON.stringify(data));
             for (const name of ['freeze-sample', 'evaluate']) execFileSync(process.execPath, ['--import', import.meta.resolve('tsx'), fileURLToPath(new URL(`../../scripts/discovery/${name}.ts`, import.meta.url))], { cwd: root, stdio: 'pipe' });
@@ -88,8 +88,8 @@ test('Actual article connection component omits empty groups and renders accessi
     const {experimental_AstroContainer}=await import('astro/container');
     const template=await readFile('src/components/ArticleConnections.astro','utf8');
     const compiled=transform(template,{filename:'ArticleConnections.astro',resultScopedSlot:true,resolvePath:(specifier:string)=>specifier,internalURL:import.meta.resolve('astro/compiler-runtime')}).code;
-    const source=(id:string,html:string)=>({source:'local',id,title:id==='b'?'<script>unsafe title</script>':id,href:`/gcake-dev/posts/${id}/`,canonicalUrl:`https://gcake119.github.io/gcake-dev/posts/${id}/`,status:'published',topics:['workflow'],html});
-    const config={now:'2026-10-21T00:00:00Z',sourceTree:'fixture',snapshotDigest:'fixture',baseUrl:'https://gcake119.github.io/gcake-dev'};
+    const source=(id:string,html:string)=>({source:'local',id,title:id==='b'?'<script>unsafe title</script>':id,href:`/posts/${id}/`,canonicalUrl:`https://blog.gcake119.com/posts/${id}/`,status:'published',topics:['workflow'],html});
+    const config={now:'2026-10-21T00:00:00Z',sourceTree:'fixture',snapshotDigest:'fixture',baseUrl:'https://blog.gcake119.com'};
     const container=await experimental_AstroContainer.create();
     const render=async(corpus:ReturnType<typeof buildPublicDiscovery>,placement:string)=>{
         const data='data:text/javascript,'+encodeURIComponent('export const loadDiscovery=async()=>({corpus:'+JSON.stringify(corpus)+'});');
@@ -99,8 +99,8 @@ test('Actual article connection component omits empty groups and renders accessi
     };
     const empty=buildPublicDiscovery([source('a','<p>的了和</p>')],config);
     for(const placement of ['related','further','references']) assert.doesNotMatch(await render(empty,placement),/<(?:section|h2|details|button)\b/);
-    const filled=buildPublicDiscovery([source('a','<p>workflow recovery <a href="/gcake-dev/posts/b/">B</a><a href="https://example.com/reference">Reference</a></p>'),source('b','<p>workflow recovery</p>')],config);
-    const related=await render(filled,'related');assert.match(related,/aria-label="相關文章"/);assert.match(related,/href="\/gcake-dev\/posts\/b\/"/);assert.doesNotMatch(related,/<script>/);assert.match(related,/&lt;script&gt;/);
+    const filled=buildPublicDiscovery([source('a','<p>workflow recovery <a href="/posts/b/">B</a><a href="https://example.com/reference">Reference</a></p>'),source('b','<p>workflow recovery</p>')],config);
+    const related=await render(filled,'related');assert.match(related,/aria-label="相關文章"/);assert.match(related,/href="\/posts\/b\/"/);assert.doesNotMatch(related,/<script>/);assert.match(related,/&lt;script&gt;/);
     const references=await render(filled,'references');assert.match(references,/<summary>引用與反向連結<\/summary>/);assert.match(references,/rel="noopener noreferrer"/);
 });
 

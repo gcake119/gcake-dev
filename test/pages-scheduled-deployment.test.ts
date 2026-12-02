@@ -23,7 +23,7 @@ function eligible(job: string, event: string, ref: string, mode?: string): boole
 
 test('legacy automatic Pages triggers are withdrawn without losing manual controls', () => {
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
-  assert.deepEqual(workflow.on.workflow_dispatch.inputs.mode.options, ['deploy', 'secret-check']);
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.mode.options, ['deploy', 'republish-blog-domain', 'secret-check']);
   assert.equal(workflow.on.workflow_dispatch.inputs.mode.default, 'deploy');
 });
 
@@ -33,6 +33,9 @@ test('manual deployment guards reject unexpected automatic events and isolate Se
     ['push', 'refs/heads/main', undefined, false, false],
     ['push', 'refs/heads/feature', undefined, false, false],
     ['workflow_dispatch', 'refs/heads/main', 'deploy', true, false],
+    ['workflow_dispatch', 'refs/heads/main', 'republish-blog-domain', true, false],
+    ['workflow_dispatch', 'refs/heads/feature', 'republish-blog-domain', false, false],
+    ['schedule', 'refs/heads/main', 'republish-blog-domain', false, false],
     ['workflow_dispatch', 'refs/heads/main', 'secret-check', false, false],
     ['workflow_dispatch', 'refs/heads/feat/editorial-release-queue', 'secret-check', false, true],
     ['schedule', 'refs/heads/feat/editorial-release-queue', undefined, false, false],

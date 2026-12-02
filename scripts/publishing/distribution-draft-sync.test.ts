@@ -76,7 +76,7 @@ for(const failure of ['process','content'])test('qualification '+failure+' failu
  assert.deepEqual(await t.m.runDraftQualification(t.root+'/source',new SqliteD1Database(t.f.db),t.config,t.pin,t.deps),[]);assert.equal((await t.f.repo.bySlug('trial'))!.intent,undefined);
 }finally{await t.cleanup();}});
 const now='2026-10-19T01:00:00Z';
-const source=(v='a'):ScheduledSource=>({slug:'trial',sourcePath:'src/content/posts/trial.md',sourceCommit:v.repeat(40),sourceRevision:v.repeat(64),article:{slug:'trial',sourceRevision:v.repeat(64),title:'Title '+v,description:'Summary '+v,body:'## Body\n\n'+v+'\n\n```ts\n  const x = 1;\n```',canonicalUrl:'https://gcake119.github.io/gcake-dev/posts/trial/',assets:[]}});
+const source=(v='a'):ScheduledSource=>({slug:'trial',sourcePath:'src/content/posts/trial.md',sourceCommit:v.repeat(40),sourceRevision:v.repeat(64),article:{slug:'trial',sourceRevision:v.repeat(64),title:'Title '+v,description:'Summary '+v,body:'## Body\n\n'+v+'\n\n```ts\n  const x = 1;\n```',canonicalUrl:'https://blog.gcake119.com/posts/trial/',assets:[]}});
 async function fixture(){
  const db=new DatabaseSync(':memory:');for(const f of ['0003_publication_operations.sql','0006_distribution_checkpoints.sql','0007_substack_schedules.sql'])db.exec(await fs.readFile(new URL('../../apps/admin-worker/migrations/'+f,import.meta.url),'utf8'));
  const d1=new SqliteD1Database(db),repo=new ScheduleRepository(d1),runtime=new D1DistributionRuntime(d1);

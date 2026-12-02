@@ -9,7 +9,7 @@ from public_release_acceptance import WEB, POST, MANIFEST, SLUG, TITLE, Response
 OLD='a'*40
 NEW='b'*40
 DATE='2026-10-12T07:00:12+08:00'
-SITE='https://gcake119.github.io/gcake-dev'
+SITE='https://blog.gcake119.com'
 PAGE=SITE+'/posts/'+SLUG+'/'
 RSS=SITE+'/rss.xml'
 def manuscript(status):
@@ -19,7 +19,7 @@ def manifest(status):
 class GitFixture:
  def __init__(self):
   self.entries=[{'sha':NEW,'parent':OLD,'date':DATE,'author':'cms[bot]','email':'cms[bot]@users.noreply.github.com','message':'Publish '+SLUG+' [release:release-1]','files':[POST,MANIFEST]}]
-  self.data={(OLD,POST):manuscript('ready'),(NEW,POST):manuscript('published'),(OLD,MANIFEST):manifest('ready'),(NEW,MANIFEST):manifest('published'),(NEW,'astro.config.mjs'):"site: 'https://gcake119.github.io', base: '/gcake-dev'",(NEW,'src/data/site.ts'):"url: 'https://gcake119.github.io/gcake-dev', basePath: '/gcake-dev'",(NEW,'src/content.config.ts'):'generateId: ({ entry }) => localPostSlugFromEntry(entry)',(NEW,'src/lib/content/local-posts.ts'):r"entry.split(/[\\/]/).at(-1); filename.replace(MARKDOWN_EXTENSION, '')",(NEW,'src/lib/content/catalog.ts'):'href: `${site.basePath}/posts/${p.id}/`',(NEW,'src/pages/rss.xml.ts'):"import rss from '@astrojs/rss'; export async function GET(context) {post.href}"}
+  self.data={(OLD,POST):manuscript('ready'),(NEW,POST):manuscript('published'),(OLD,MANIFEST):manifest('ready'),(NEW,MANIFEST):manifest('published'),(NEW,'astro.config.mjs'):"site: 'https://blog.gcake119.com', base: '/'",(NEW,'src/data/site.ts'):"url: 'https://blog.gcake119.com', basePath: ''",(NEW,'src/content.config.ts'):'generateId: ({ entry }) => localPostSlugFromEntry(entry)',(NEW,'src/lib/content/local-posts.ts'):r"entry.split(/[\\/]/).at(-1); filename.replace(MARKDOWN_EXTENSION, '')",(NEW,'src/lib/content/catalog.ts'):'href: `${site.basePath}/posts/${p.id}/`',(NEW,'src/pages/rss.xml.ts'):"import rss from '@astrojs/rss'; export async function GET(context) {post.href}"}
  def history(self):return NEW,self.entries
  def source(self,sha,path):return self.data[sha,path]
 class Fixture:

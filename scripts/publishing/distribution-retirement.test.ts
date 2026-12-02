@@ -8,7 +8,7 @@ import { InMemoryPublicationRepository, PublicationOperations } from '../../apps
 import { buildDistributionBundle } from './prepare-distribution';
 import { main } from './run-distribution';
 
-const article = { slug: 'retirement', sourceRevision: 'revision-1', title: 'Retirement', body: 'Full body', canonicalUrl: 'https://gcake119.github.io/gcake-dev/posts/retirement/', publishedAt: '2026-10-01T00:00:00Z', assets: [] };
+const article = { slug: 'retirement', sourceRevision: 'revision-1', title: 'Retirement', body: 'Full body', canonicalUrl: 'https://blog.gcake119.com/posts/retirement/', publishedAt: '2026-10-01T00:00:00Z', assets: [] };
 
 test('retired target is rejected before CLI source reads or provider access', async () => {
   await assert.rejects(main(['dry-run', 'missing-source', 'paragraph'], undefined, '/nonexistent-retirement-source'), /DISTRIBUTION_USAGE|DISTRIBUTION_TARGET_UNSUPPORTED/);

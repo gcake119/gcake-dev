@@ -16,7 +16,7 @@ import urllib.request
 from urllib.parse import urlsplit, urljoin
 import xml.etree.ElementTree as ET
 
-SITE = 'https://gcake119.github.io/gcake-dev/'
+SITE = 'https://blog.gcake119.com/'
 LIMIT = 8 * 1024 * 1024
 MOCK_METHOD = 'bot0:TEST_ONLY/sendMessage'
 

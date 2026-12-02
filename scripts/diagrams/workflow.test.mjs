@@ -43,13 +43,13 @@ test('browser-free checks catch source, SVG, configuration drift, missing and or
 test('Markdown and MDX references, alt text, fences and built bytes are checked', () => fixture(async root => {
   await render(root, undefined, fake);
   const article = join(root, 'src/content/posts/example.mdx');
-  await writeFile(article, '![架構][diagram]\n\n[diagram]: /gcake-dev/diagrams/nested/example.svg');
+  await writeFile(article, '![架構][diagram]\n\n[diagram]: /diagrams/nested/example.svg');
   await check(root);
-  for (const body of ['![](/gcake-dev/diagrams/nested/example.svg)', '![架構](/gcake-dev/diagrams/missing.svg)', '```mermaid\nflowchart TB\n```']) {
+  for (const body of ['![](/diagrams/nested/example.svg)', '![架構](/diagrams/missing.svg)', '```mermaid\nflowchart TB\n```']) {
     await writeFile(article, body);
     await assert.rejects(check(root), /example.mdx/);
   }
-  await writeFile(article, '![架構](/gcake-dev/diagrams/nested/example.svg)');
+  await writeFile(article, '![架構](/diagrams/nested/example.svg)');
   await assert.rejects(check(root, true), /built/);
   await mkdir(join(root, 'dist/diagrams/nested'), { recursive: true });
   await writeFile(join(root, 'dist/diagrams/nested/example.svg'), await readFile(join(root, 'public/diagrams/nested/example.svg')));

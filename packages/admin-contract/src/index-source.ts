@@ -1,5 +1,5 @@
 import {boundedJson,boundedText,type SourceTotal} from './index-status.js';
-const manifestUrl='https://gcake119.github.io/gcake-dev/discovery-manifest.json';
+const manifestUrl='https://blog.gcake119.com/discovery-manifest.json';
 const hash=async(text:string)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const object=(v:any)=>v&&typeof v==='object'&&!Array.isArray(v);
 /** Cache verified source totals only, keyed by all immutable asset descriptors. Never cache status. */
@@ -11,7 +11,7 @@ export function createIndexSourceReader(fetcher:typeof fetch=fetch,store:CacheSt
   const s=AbortSignal.any([signal,AbortSignal.timeout(2000)]);
   const m:any=await boundedJson(await fetcher(manifestUrl,{signal:s,redirect:'manual',cache:'no-store'}),s,32768);
   if(m?.schemaVersion!==1||!/^[a-f0-9]{64}$/.test(m.corpusId))throw Error('INVALID_SOURCE');
-  for(const k of ['index','passages','connections']){const a=m.assets?.[k];if(typeof a?.href!=='string'||!/^[a-f0-9]{64}$/.test(a?.digest))throw Error('INVALID_SOURCE');const u=new URL(a.href,manifestUrl);if(u.origin!==new URL(manifestUrl).origin||u.pathname!==`/gcake-dev/discovery/${m.corpusId}/${k}.json`||u.search||u.hash)throw Error('INVALID_SOURCE');}
+  for(const k of ['index','passages','connections']){const a=m.assets?.[k];if(typeof a?.href!=='string'||!/^[a-f0-9]{64}$/.test(a?.digest))throw Error('INVALID_SOURCE');const u=new URL(a.href,manifestUrl);if(u.origin!==new URL(manifestUrl).origin||u.pathname!==`/discovery/${m.corpusId}/${k}.json`||u.search||u.hash)throw Error('INVALID_SOURCE');}
   return {m,identity:JSON.stringify([m.corpusId,...['index','passages','connections'].flatMap(k=>[m.assets[k].href,m.assets[k].digest])])};
  }
  return async(signal:AbortSignal):Promise<SourceTotal>=>{

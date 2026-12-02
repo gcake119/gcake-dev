@@ -1,0 +1,59 @@
+diff --git a/astro.config.mjs b/astro.config.mjs
+index 8323fa1..8cefcbe 100644
+--- a/astro.config.mjs
++++ b/astro.config.mjs
+@@ -6,2 +6,2 @@ export default defineConfig({
+-  site: 'https://gcake119.github.io',
+-  base: '/gcake-dev',
++  site: 'https://blog.gcake119.com',
++  base: '/',
+diff --git a/src/content/posts/ai-workflows/ai-agent-development-workflow.md b/src/content/posts/ai-workflows/ai-agent-development-workflow.md
+index 56782bd..317d346 100644
+--- a/src/content/posts/ai-workflows/ai-agent-development-workflow.md
++++ b/src/content/posts/ai-workflows/ai-agent-development-workflow.md
+@@ -18 +18 @@ topics:
+-> 這是持續迭代後，整理於 2026-10-23 的近期版本。文中的觸發範圍與授權限制包含我的本機適配，不代表各套件安裝後的原始預設。UI 的詳細分工另見[〈AI UI 五階段工作流〉](/gcake-dev/posts/ai-ui-five-stage-workflow/)。
++> 這是持續迭代後，整理於 2026-10-23 的近期版本。文中的觸發範圍與授權限制包含我的本機適配，不代表各套件安裝後的原始預設。UI 的詳細分工另見[〈AI UI 五階段工作流〉](/posts/ai-ui-five-stage-workflow/)。
+@@ -51 +51 @@ topics:
+-![AI Agent 協作開發流程：Spectra 規格、Gherkin、單一設計主責、TDD、驗證與授權交付](/gcake-dev/images/ai-workflows-20261023/ai-agent-workflow.png)
++![AI Agent 協作開發流程：Spectra 規格、Gherkin、單一設計主責、TDD、驗證與授權交付](/images/ai-workflows-20261023/ai-agent-workflow.png)
+@@ -53 +53 @@ topics:
+-[流程圖 SVG 原檔](/gcake-dev/images/ai-workflows-20261023/ai-agent-workflow.svg)
++[流程圖 SVG 原檔](/images/ai-workflows-20261023/ai-agent-workflow.svg)
+@@ -169 +169 @@ UI 並不是每個功能都要重新設計。既有表單修正通常直接沿
+-我的原則是每個階段一個主責：Product Design 可以負責視覺方案與選定來源的原型；Impeccable 負責既有 UI 的局部改善；Hallmark 是明確選用的品牌視覺方案；UI/UX Pro Max 只補具體的參考缺口。詳細選擇方式放在[另一篇 UI 工作流](/gcake-dev/posts/ai-ui-five-stage-workflow/)。
++我的原則是每個階段一個主責：Product Design 可以負責視覺方案與選定來源的原型；Impeccable 負責既有 UI 的局部改善；Hallmark 是明確選用的品牌視覺方案；UI/UX Pro Max 只補具體的參考缺口。詳細選擇方式放在[另一篇 UI 工作流](/posts/ai-ui-five-stage-workflow/)。
+diff --git a/src/content/posts/ai-workflows/ai-ui-five-stage-workflow.md b/src/content/posts/ai-workflows/ai-ui-five-stage-workflow.md
+index 853a4ca..8dbfb5a 100644
+--- a/src/content/posts/ai-workflows/ai-ui-five-stage-workflow.md
++++ b/src/content/posts/ai-workflows/ai-ui-five-stage-workflow.md
+@@ -17 +17 @@ topics:
+-> 這是持續迭代後，整理於 2026-10-23 的近期版本。以下是我的本機技能分工，部分觸發描述經過適配，不代表各工具上游的完整能力或原始預設。完整工程流程另見[〈AI Agent 協作開發工作流〉](/gcake-dev/posts/ai-agent-development-workflow/)。
++> 這是持續迭代後，整理於 2026-10-23 的近期版本。以下是我的本機技能分工，部分觸發描述經過適配，不代表各工具上游的完整能力或原始預設。完整工程流程另見[〈AI Agent 協作開發工作流〉](/posts/ai-agent-development-workflow/)。
+@@ -45 +45 @@ topics:
+-![AI UI 五階段流程：判斷任務與主責、收斂設計方向、固定設計契約、實作與局部精修、驗證畫面與行為](/gcake-dev/images/ai-workflows-20261023/ai-ui-workflow.png)
++![AI UI 五階段流程：判斷任務與主責、收斂設計方向、固定設計契約、實作與局部精修、驗證畫面與行為](/images/ai-workflows-20261023/ai-ui-workflow.png)
+@@ -47 +47 @@ topics:
+-[流程圖 SVG 原檔](/gcake-dev/images/ai-workflows-20261023/ai-ui-workflow.svg)
++[流程圖 SVG 原檔](/images/ai-workflows-20261023/ai-ui-workflow.svg)
+diff --git a/src/data/site.ts b/src/data/site.ts
+index 5dfb76f..005774b 100644
+--- a/src/data/site.ts
++++ b/src/data/site.ts
+@@ -5 +5 @@ export const site = {
+-  url: 'https://gcake119.github.io/gcake-dev',
++  url: 'https://blog.gcake119.com',
+@@ -11 +11 @@ export const site = {
+-  basePath: '/gcake-dev',
++  basePath: '',
+diff --git a/src/lib/discovery/build.ts b/src/lib/discovery/build.ts
+index 1a690c5..412e560 100644
+--- a/src/lib/discovery/build.ts
++++ b/src/lib/discovery/build.ts
+@@ -78,0 +79,2 @@ export function buildPublicDiscovery(sources: PublicSource[], config: ReleaseCon
++    const readingBase = new URL(config.baseUrl);
++    const readingPathPrefix = readingBase.pathname.replace(/\/$/, '') + '/';
+@@ -81 +83,2 @@ export function buildPublicDiscovery(sources: PublicSource[], config: ReleaseCon
+-        if (c.articles.some(a => a.articleId === articleId) || !s.title.trim() || !s.href.startsWith(new URL(config.baseUrl).pathname + '/') || !new URL(s.href, config.baseUrl).pathname.startsWith(new URL(config.baseUrl).pathname + '/') || !safeUrl(s.href, config.baseUrl) || !safeUrl(s.canonicalUrl, config.baseUrl))
++        const readingUrl = safeUrl(s.href, config.baseUrl);
++        if (c.articles.some(a => a.articleId === articleId) || !s.title.trim() || !s.href.startsWith(readingPathPrefix) || readingUrl?.origin !== readingBase.origin || readingUrl.pathname !== s.href || !safeUrl(s.canonicalUrl, config.baseUrl))

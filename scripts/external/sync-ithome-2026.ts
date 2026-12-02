@@ -8,7 +8,7 @@ async function fetchText(url: string) {
   if (!response.ok) throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
   return response.text();
 }
-const previous = JSON.parse(await fetchText('https://gcake119.github.io/gcake-dev/ithome-snapshot.json'));
+const previous = JSON.parse(await fetchText('https://blog.gcake119.com/ithome-snapshot.json'));
 const snapshot = await resumeOrSync(previous, fetchText);
 await fs.mkdir(path.dirname(output), { recursive: true });
 const temporary = `${output}.tmp`;
