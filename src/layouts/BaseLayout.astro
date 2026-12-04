@@ -32,7 +32,10 @@ const imageUrl = image
   ? (/^https?:\/\//.test(image) ? image : new URL(image.replace(/^\/+/, ''), `${site.url}/`).toString())
   : undefined;
 const structuredItems = structuredData ? (Array.isArray(structuredData) ? structuredData : [structuredData]) : [];
-const googleVerification = import.meta.env.GOOGLE_SITE_VERIFICATION?.trim();
+const googleVerification: string = import.meta.env.GOOGLE_SITE_VERIFICATION ?? '';
+const googleVerificationTags = [...new Set(
+  googleVerification.split(',').map(tag => tag.trim()).filter(Boolean),
+)];
 ---
 <!doctype html>
 <html lang="zh-Hant">
@@ -40,7 +43,7 @@ const googleVerification = import.meta.env.GOOGLE_SITE_VERIFICATION?.trim();
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
     <meta name="description" content={description} />
-    {googleVerification && <meta name="google-site-verification" content={googleVerification} />}
+    {googleVerificationTags.map(tag => <meta name="google-site-verification" content={tag} />)}
     <meta property="og:site_name" content={site.title} />
     <meta property="og:locale" content="zh_TW" />
     <meta property="og:type" content={type} />

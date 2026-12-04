@@ -14,7 +14,7 @@ function build(outDir: string, enabled: string, configuredToken = token) {
   return spawnSync('node_modules/.bin/astro', ['build', '--outDir', outDir], {
     encoding: 'utf8', timeout: 120_000,
     env: { ...process.env, WEBSITE_ANALYTICS_ENABLED: enabled,
-      CLOUDFLARE_WEB_ANALYTICS_TOKEN: configuredToken, GOOGLE_SITE_VERIFICATION: enabled === 'true' ? 'test-verification' : '' },
+      CLOUDFLARE_WEB_ANALYTICS_TOKEN: configuredToken, GOOGLE_SITE_VERIFICATION: enabled === 'true' ? 'test-verification, second-verification, , test-verification' : '' },
   });
 }
 
@@ -41,7 +41,11 @@ test('production HTML measures every reading page once and excludes development/
       const bootstrap = document.querySelector('#gcake-web-analytics');
       assert.ok(bootstrap, `Missing analytics on ${path.relative(production, file)}`);
       assert.equal(document.querySelectorAll('#gcake-web-analytics').length, 1);
-      assert.equal(document.head.querySelectorAll('meta[name="google-site-verification"]').length, 1);
+      assert.deepEqual(
+        [...document.head.querySelectorAll('meta[name="google-site-verification"]')]
+          .map(meta => meta.getAttribute('content')),
+        ['test-verification', 'second-verification'],
+      );
       const canonicalBase = file.includes('/series/ithome-2026/day-')
         ? 'https://gcake119.github.io/ithome-2026/'
         : 'https://blog.gcake119.com/';

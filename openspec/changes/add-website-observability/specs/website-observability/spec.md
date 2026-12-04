@@ -34,13 +34,19 @@ The site SHALL load the official Cloudflare beacon once per document only when t
 
 ### Requirement: Search Console verification and evidence
 
-The site SHALL support an optional Google HTML verification tag in its shared page head. The operator SHALL verify the selected account and existing properties before creating a URL-prefix property. Existing sitemap and source-aware canonical rules SHALL remain unchanged until the owner resolves the legacy canonical question. Completion SHALL distinguish code/build evidence, production deployment, Cloudflare received traffic, Google verification, sitemap acceptance and indexing.
+The site SHALL support optional Google HTML verification tags in its shared page head. The operator SHALL verify the selected account and existing properties before creating a URL-prefix property. Existing sitemap and source-aware canonical rules SHALL remain unchanged until the owner resolves the legacy canonical question. Completion SHALL distinguish code/build evidence, production deployment, Cloudflare received traffic, Google verification, sitemap acceptance and indexing.
 
 #### Scenario: Verification tag is published
 
 - **GIVEN** an owner-selected account and an assigned HTML verification value
 - **WHEN** the production website is built with that value
 - **THEN** its homepage contains one Google verification tag in the head
+
+#### Scenario: Adding a resource preserves an existing verification tag
+
+- **GIVEN** an existing Google verification value and a different value assigned to a new resource
+- **WHEN** the production website is built with both values
+- **THEN** its homepage contains one separate Google verification tag in the head for each distinct nonempty value
 
 #### Scenario: Missing verification value leaves SEO intact
 
