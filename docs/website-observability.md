@@ -12,9 +12,15 @@
 
 Beacon Token 是供公開網頁辨識分析網站的值，不是 Cloudflare API Token。只將它存於 GitHub 建置變數與正式產出的 HTML；本文不列出實際值。帳號憑證與 API Token 不得用於這些設定。
 
-在 Cloudflare Dashboard 選擇 Observability → 分析 → Web Analytics → gcake119.github.io，即可查看造訪與瀏覽次數、熱門路徑、來源、國家、裝置及瀏覽器。以 /gcake-dev/ 路徑篩選熱門文章，並選擇適當時間範圍。廣告阻擋工具會造成部分量測遺漏；資料不是完整伺服器存取紀錄。
+在 Cloudflare Dashboard 選擇 Observability → 分析 → Web Analytics → gcake119.github.io，即可查看造訪與瀏覽次數、熱門路徑、來源、國家、裝置及瀏覽器。在 Page views 的 Hosts 報表確認 blog.gcake119.com 的瀏覽量，並選擇適當時間範圍。廣告阻擋工具會造成部分量測遺漏；資料不是完整伺服器存取紀錄。
 
 官方設定方式：https://developers.cloudflare.com/web-analytics/get-started/
+
+## Google Analytics 4
+
+正式 Pages 建置透過 GitHub repository variable `GA4_MEASUREMENT_ID` 設定「雞蛋糕的開發筆記」網站串流。數值空白可停用。網站頁尾揭露量測用途並提供允許與撤回選項，只有正式網域上主動允許的瀏覽器會載入官方 Google 標記。這可避免測試預覽混入正式報表，並讓讀者自行選擇。GA4 串流啟用加強型評估，帳戶四項選用資料共用維持關閉。標記停用 Google Signals 與廣告個人化。
+
+`pnpm test:observability` 驗證實際建置 HTML 的啟用、撤回、重新造訪、重複載入與站外預覽行為。正式部署後，從 Chrome 開啟部落格，於頁尾允許量測並重開一篇文章，再在 GA4 即時報表核對 `page_view` 與該頁標題。回復時將建置變數清空並重建 Pages。
 
 ## Google Search Console
 

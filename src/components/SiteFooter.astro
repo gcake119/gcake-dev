@@ -1,6 +1,7 @@
 ---
 import { site, socialLinks } from '@/data/site';
 import Icon from './Icon.astro';
+import GoogleAnalytics from './GoogleAnalytics.astro';
 ---
 
 <footer class="site-footer">
@@ -14,6 +15,7 @@ import Icon from './Icon.astro';
       <a class="social-link" href={`${site.basePath}/rss.xml`} aria-label="RSS" title="RSS"><Icon name="rss" /></a>
       <a class="social-link" href="https://github.com/gcake119" aria-label="GitHub" title="GitHub"><Icon name="github" /></a>
     </nav>
+    <GoogleAnalytics />
     <p>一個持續學習的開發者，在實作中理解世界。</p>
   </div>
 </footer>
