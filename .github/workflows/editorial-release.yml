@@ -65,6 +65,7 @@ jobs:
           WEBSITE_ANALYTICS_ENABLED: 'true'
           CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ vars.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

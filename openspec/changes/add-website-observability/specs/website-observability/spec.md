@@ -32,6 +32,28 @@ The site SHALL load the official Cloudflare beacon once per document only when t
 - **WHEN** the website is built
 - **THEN** the build fails with an actionable configuration error without printing the token
 
+### Requirement: Google Analytics on the public blog
+
+The blog SHALL disclose Google Analytics data collection and offer a reversible browser-level choice before loading the Google tag. Only the configured production blog origin SHALL collect GA4 events. The operator SHALL verify an actual visit appears in the intended GA4 property's Realtime report.
+
+#### Scenario: Readers enable analytics
+
+- **GIVEN** a production blog build with a configured GA4 measurement ID
+- **WHEN** a reader allows Google Analytics in the site's privacy settings
+- **THEN** the page requests one Google tag for that measurement ID and remembers the choice on subsequent visits
+
+#### Scenario: Readers decline or withdraw analytics
+
+- **GIVEN** a reader who has not allowed analytics or has withdrawn permission
+- **WHEN** a page is opened
+- **THEN** it makes no Google Analytics tag requests
+
+#### Scenario: Preview does not send production analytics
+
+- **GIVEN** the production build is served from a different origin
+- **WHEN** a reader opens a page
+- **THEN** it makes no Google Analytics tag requests
+
 ### Requirement: Search Console verification and evidence
 
 The site SHALL support optional Google HTML verification tags in its shared page head. The operator SHALL verify the selected account and existing properties before creating a URL-prefix property. Existing sitemap and source-aware canonical rules SHALL remain unchanged until the owner resolves the legacy canonical question. Completion SHALL distinguish code/build evidence, production deployment, Cloudflare received traffic, Google verification, sitemap acceptance and indexing.

@@ -93,6 +93,7 @@ jobs:
           WEBSITE_ANALYTICS_ENABLED: 'true'
           CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ vars.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID }}
       - name: Build and compare the two copies from the published SHA
         if: inputs.mode == 'republish-blog-domain'
         working-directory: published-blog

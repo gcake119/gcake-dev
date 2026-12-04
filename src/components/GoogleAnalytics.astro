@@ -1,0 +1,76 @@
+---
+import { site } from '@/data/site';
+
+const measurementId: string = import.meta.env.GA4_MEASUREMENT_ID?.trim() ?? '';
+const enabled = import.meta.env.PROD && import.meta.env.WEBSITE_ANALYTICS_ENABLED === 'true' && measurementId !== '';
+if (enabled && !/^G-[A-Z0-9]+$/.test(measurementId)) {
+  throw new Error('GA4_MEASUREMENT_ID must be a Google Analytics measurement ID');
+}
+---
+
+{enabled && (
+  <details>
+    <summary>隱私權與流量分析</summary>
+    <div>本站使用 Cloudflare Web Analytics 統計流量與頁面效能。若你允許 Google Analytics，Google 會使用 Cookie 評估頁面瀏覽、流量來源、捲動、連結點擊、站內搜尋和其他頁面互動。搜尋時請避免輸入個人資料。</div>
+    <a href="https://policies.google.com/technologies/partner-sites?hl=zh-TW">Google 如何處理這些資料</a>
+    <div>
+      <button type="button" id="gcake-ga4-allow" hidden>允許 Google Analytics</button>
+      <button type="button" id="gcake-ga4-revoke" hidden>關閉 Google Analytics</button>
+      <span id="gcake-ga4-status" role="status"></span>
+    </div>
+    <script is:inline id="gcake-ga4" data-measurement-id={measurementId} data-origin={new URL(site.url).origin}>
+      (() => {
+        const config = document.getElementById('gcake-ga4');
+        if (location.origin !== config.dataset.origin) return;
+
+        const measurementId = config.dataset.measurementId;
+        const preferenceKey = 'gcake-ga4-consent';
+        const allow = document.getElementById('gcake-ga4-allow');
+        const revoke = document.getElementById('gcake-ga4-revoke');
+        const status = document.getElementById('gcake-ga4-status');
+        let allowed = false;
+        try { allowed = localStorage.getItem(preferenceKey) === 'granted'; } catch {}
+
+        function updateControls() {
+          allow.hidden = allowed;
+          revoke.hidden = !allowed;
+          status.textContent = allowed ? 'Google Analytics 已啟用。' : 'Google Analytics 目前關閉。';
+        }
+
+        function loadGoogleTag() {
+          const src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
+          if (document.querySelector(`script[src="${src}"]`)) return;
+          window.dataLayer = window.dataLayer || [];
+          function gtag() { window.dataLayer.push(arguments); }
+          gtag('js', new Date());
+          gtag('config', measurementId, {
+            allow_google_signals: false,
+            allow_ad_personalization_signals: false,
+            cookie_domain: 'none',
+          });
+          const tag = document.createElement('script');
+          tag.async = true;
+          tag.setAttribute('fetchpriority', 'low');
+          tag.src = src;
+          document.head.append(tag);
+        }
+
+        allow.addEventListener('click', () => {
+          try { localStorage.setItem(preferenceKey, 'granted'); } catch {}
+          allowed = true;
+          updateControls();
+          loadGoogleTag();
+          revoke.focus();
+        });
+        revoke.addEventListener('click', () => {
+          window[`ga-disable-${measurementId}`] = true;
+          try { localStorage.setItem(preferenceKey, 'denied'); } catch {}
+          location.reload();
+        });
+
+        updateControls();
+        if (allowed) loadGoogleTag();
+      })();
+    </script>
+  </details>
+)}
