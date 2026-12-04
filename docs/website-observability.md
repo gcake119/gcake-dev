@@ -18,7 +18,7 @@ Beacon Token 是供公開網頁辨識分析網站的值，不是 Cloudflare API 
 
 ## Google Search Console
 
-新網域的網址前置字元（URL Prefix）資源使用 https://blog.gcake119.com/。將 Google 提供的 HTML meta content 值放入 GOOGLE_SITE_VERIFICATION repository variable。兩支正式建置流程均讀取此值，共用 Layout 僅在值非空時產生一個驗證標記。此值是公開擁有權驗證證明，不是登入憑證；驗證成功後仍需保留。
+新網域的網址前置字元（URL Prefix）資源使用 https://blog.gcake119.com/。將 Google 提供的 HTML meta content 值放入 GOOGLE_SITE_VERIFICATION repository variable。兩支正式建置流程均讀取此值。需要讓多個 Search Console 資源或帳號持續驗證時，以逗號分隔各個 content 值，並保留原值。共用 Layout 會為每個非空且不重複的值在 HTML head 輸出獨立標記，讓 Google 分別辨識。這些值是公開擁有權驗證證明，驗證後仍需保留。
 
 正式 Sitemap：https://blog.gcake119.com/sitemap.xml。直接在 Search Console 的 Sitemap 頁提交此完整網址。
 
