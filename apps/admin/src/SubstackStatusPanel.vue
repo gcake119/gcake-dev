@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button';
 import {computed,onUnmounted,ref,watch} from 'vue';
 import {createStatusReader,emptyStatusState,statusPresentation} from './substack-status';
 const props=defineProps<{slug?:string;titles?:Record<string,string>}>();
@@ -11,6 +12,14 @@ function refresh(){void reader.load(props.slug,snapshot.value.page?.offset??0);}
 function page(offset:number){void reader.load(undefined,offset);}
 watch(()=>props.slug,()=>{void reader.load(props.slug);},{immediate:true});
 onUnmounted(()=>reader.dispose());
+defineExpose({
+  readStatus: () => rows.value.map(({ row, view, title }) => ({
+    id: row.slug,
+    title,
+    status: [view.sync.label, view.publication.label, view.delivery.label].join(' · '),
+    time: view.checkedAt,
+  })),
+});
 </script>
 <template>
   <section class="substack-status" :aria-labelledby="headingId" :aria-busy="snapshot.loading">
@@ -19,7 +28,7 @@ onUnmounted(()=>reader.dispose());
         <h2 :id="headingId">Substack 狀態</h2>
         <p class="muted">最後查核結果。讀取不會啟動同步、發布或寄送。</p>
       </div>
-      <button class="secondary-action" type="button" :disabled="snapshot.loading" @click="refresh">重新讀取狀態</button>
+      <Button class="secondary-action" type="button" :disabled="snapshot.loading" @click="refresh">重新讀取狀態</Button>
     </header>
     <p v-if="snapshot.loading" role="status" class="muted">正在讀取狀態…</p>
     <p v-if="snapshot.error" role="alert" class="substack-read-error">{{ snapshot.error }} <a v-if="snapshot.loginRequired" href="/api/v1/auth/login">使用 GitHub 重新登入</a></p>
@@ -27,7 +36,7 @@ onUnmounted(()=>reader.dispose());
     <p v-else-if="snapshot.loaded && !snapshot.loading && !snapshot.error && !rows.length" class="empty">目前沒有已追蹤的 Substack 文章。</p>
     <article v-for="item in rows" :key="item.row.slug" class="substack-status-row" :aria-label="item.title">
       <header v-if="!props.slug" class="substack-row-heading">
-        <h3><button v-if="props.titles?.[item.row.slug]" type="button" class="substack-open" @click="emit('select',item.row.slug)">{{ item.title }}</button><template v-else>{{ item.title }}</template></h3>
+        <h3><Button v-if="props.titles?.[item.row.slug]" type="button" class="substack-open" @click="emit('select',item.row.slug)">{{ item.title }}</Button><template v-else>{{ item.title }}</template></h3>
       </header>
       <dl class="substack-evidence">
         <div><dt>草稿同步</dt><dd><strong :data-tone="item.view.sync.tone">{{ item.view.sync.label }}</strong><span v-if="item.view.sync.detail">{{ item.view.sync.detail }}</span></dd></div>
@@ -40,8 +49,8 @@ onUnmounted(()=>reader.dispose());
     <nav v-if="!props.slug && snapshot.page && (snapshot.page.offset > 0 || snapshot.page.hasMore)" class="substack-pagination" aria-label="Substack 狀態分頁">
       <span>第 {{ snapshot.page.offset + 1 }}～{{ snapshot.page.offset + rows.length }} 筆</span>
       <div role="group" aria-label="狀態分頁操作" class="context-actions">
-        <button type="button" class="secondary-action" :disabled="snapshot.loading || snapshot.page.offset === 0" @click="page(Math.max(0,snapshot.page.offset-snapshot.page.limit))">上一頁</button>
-        <button type="button" class="secondary-action" :disabled="snapshot.loading || !snapshot.page.hasMore" @click="page(snapshot.page.offset+snapshot.page.limit)">下一頁</button>
+        <Button type="button" class="secondary-action" :disabled="snapshot.loading || snapshot.page.offset === 0" @click="page(Math.max(0,snapshot.page.offset-snapshot.page.limit))">上一頁</Button>
+        <Button type="button" class="secondary-action" :disabled="snapshot.loading || !snapshot.page.hasMore" @click="page(snapshot.page.offset+snapshot.page.limit)">下一頁</Button>
       </div>
     </nav>
   </section>

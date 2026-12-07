@@ -1,5 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/vue/collapsible';
+import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/vue/resizable';
+import { Toolbar, ToolbarButton } from '@ui-sdk/vue/toolbar';
+import { Button } from '@ui-sdk/vue/button';
+import AdminSelect from './AdminSelect.vue';
+import { SelectItem } from '@ui-sdk/vue/select';
+import {
+  AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogTitle,
+  confirm, createConfirm,
+} from '@ui-sdk/vue/alert-dialog';
+import { Input } from '@ui-sdk/vue/input';
+import { Textarea } from '@ui-sdk/vue/textarea';
+import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/vue/dialog';
+import { OverlayHost } from '@ui-sdk/vue/overlays';
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { createAgent } from '@ui-sdk/vue/agent';
+import { registerAdminAgent, type AdminToolContext, type AgentAction, type AgentArea, type AgentRecord } from './admin-agent';
 import type {
   ApiErrorResponse,
   DeploymentObservation,
@@ -43,7 +60,7 @@ import IndexStatusPanel from './IndexStatusPanel.vue';
 import { iconPaths } from '../../../src/components/icon-paths';
 import { reviewManualPublication } from './manual-release';
 import type { QueueView } from '@gcake/admin-contract';
-import { releaseEstimate, eligibilityReason, seriesProgress } from './release-presentation';
+import { releaseLabel, releaseEstimate, eligibilityReason, seriesProgress } from './release-presentation';
 
 type ViewState = 'loading' | 'signed-out' | 'ready' | 'error';
 type WorkspaceMode = 'overview' | 'post' | 'series';
@@ -62,6 +79,8 @@ const deployment = ref<DeploymentObservation>();
 const message = ref('');
 const dark = ref(false);
 const workspaceMode = ref<WorkspaceMode>('overview');
+const releasePanel = ref<InstanceType<typeof ReleaseQueuePanel>>();
+const substackPanel = ref<InstanceType<typeof SubstackStatusPanel>>();
 const overviewSection = ref<'articles' | 'series' | 'publishing'>('articles');
 const createPostOpen = ref(false);
 const createSeriesOpen = ref(false);
@@ -138,7 +157,8 @@ const recoveryConflict = ref<{ draft: string; repository: string; detail?: strin
 const sourceElement = ref<HTMLTextAreaElement>();
 const previewElement = ref<HTMLElement>();
 const mediaOpen = ref(false);
-const mediaDialogElement = ref<HTMLElement>();
+const confirmMediaDeletion = createConfirm<{ name: string }>();
+const MediaDeleteContent = AlertDialogContent<{ name: string }>;
 const mediaButtonElement = ref<HTMLButtonElement>();
 const media = ref<readonly MediaRecord[]>([]);
 const mediaSearch = ref('');
@@ -212,35 +232,21 @@ async function loadMedia(): Promise<void> {
   }
 }
 
-async function openMediaLibrary(): Promise<void> {
+function updateMediaSearch(value: string): void {
+  mediaSearch.value = value;
+  void loadMedia();
+}
+
+async function openMediaLibrary(event?: Event): Promise<void> {
+  if (event && event.currentTarget instanceof HTMLButtonElement) mediaButtonElement.value = event.currentTarget;
   mediaMessage.value = '';
   mediaOpen.value = true;
-  await nextTick();
-  mediaDialogElement.value?.focus();
   await loadMedia();
 }
 
 function closeMediaLibrary(): void {
   if (!mediaOpen.value) return;
   mediaOpen.value = false;
-  mediaButtonElement.value?.focus();
-}
-
-function onMediaKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    closeMediaLibrary();
-  } else if (event.key === 'Tab') {
-    const controls = [...(mediaDialogElement.value?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not([type="file"]), select, a[href], summary') ?? [])];
-    const visibleControls = controls.filter(control => control.getClientRects().length > 0);
-    const first = visibleControls[0];
-    const last = visibleControls.at(-1);
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === mediaDialogElement.value)) {
-      event.preventDefault(); last?.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault(); first?.focus();
-    }
-  }
 }
 
 async function imageDimensions(file: File): Promise<{ file: File; width: number; height: number }> {
@@ -358,7 +364,8 @@ async function requestMediaDeletion(record: MediaRecord): Promise<{ deleted: boo
 }
 
 async function deleteSelectedMedia(record: MediaRecord): Promise<void> {
-  if (!session.value.authenticated || !window.confirm(`確定刪除「${record.key.split('/').pop()}」？`)) return;
+  if (!session.value.authenticated) return;
+  if (!(await confirmMediaDeletion({ name: record.key.split('/').pop() ?? record.key }))) return;
   const result = await requestMediaDeletion(record);
   mediaMessage.value = result.deleted
     ? '未使用媒體已刪除。'
@@ -420,7 +427,8 @@ async function openPost(slug: string): Promise<void> {
     const schedule = readScheduleFields(editorSource.value);
     scheduleDate.value = schedule?.date ?? '';
     scheduleTime.value = schedule?.time ?? '09:00';
-    splitRatio.value = Number(localStorage.getItem('gcake:editor:split-ratio') ?? 50);
+    const savedRatio = Number(localStorage.getItem('gcake:editor:split-ratio') ?? 50);
+    splitRatio.value = Number.isFinite(savedRatio) ? Math.min(80, Math.max(20, savedRatio)) : 50;
     syncScroll.value = localStorage.getItem('gcake:editor:sync-scroll') !== 'false';
     editorMessage.value = staleDraft
       ? '文章內容已有更新；尚未套用舊暫存。請選擇復原方式。'
@@ -630,7 +638,7 @@ function addPost(sectionId: string, slug: string): void {
 }
 
 function eventValue(event: Event): string {
-  return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  return (event.target as HTMLInputElement).value;
 }
 
 function addSection(): void {
@@ -726,7 +734,7 @@ async function publishNow():Promise<void> {
       if(!session.value.authenticated)throw new Error('請先登入。');
       const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-csrf-token':session.value.csrfToken},body:JSON.stringify(body)});
       const data=await response.json();if(!response.ok)throw new Error(data.error?.message??'發布結果尚未確認，請核對原紀錄。');return data;
-    },async(message)=>window.confirm(message));
+    },message => confirm({ title: message, confirmLabel: '確認', cancelLabel: '取消' }));
     if(result){await openPost(post.slug);editorMessage.value=`${result.state==='awaiting-verification'?'已提交目前內容，等待網站更新與公開確認。':result.state==='verified-public'?'原發布已確認公開。':'原發布結果仍需核對，請不要重新發布。'}`;}
   } catch(error){editorMessage.value=error instanceof Error?error.message:'發布結果尚未確認，請核對原紀錄。';}
   finally {manualPublishing.value=false;}
@@ -790,14 +798,16 @@ async function saveSeries(): Promise<void> {
 
 async function deleteSeries(): Promise<void> {
   if (!selectedSeries.value || !seriesManifest.value || !session.value.authenticated) return;
+  const series = selectedSeries.value;
   const postCount = seriesManifest.value.sections.reduce((count, section) => count + section.posts.length, 0);
-  if (!window.confirm(seriesDeleteConfirmation(seriesManifest.value.title, postCount))) return;
-  const response = await fetch(`/api/v1/series/${selectedSeries.value.slug}`, {
+  if (!(await confirm({ title: seriesDeleteConfirmation(seriesManifest.value.title, postCount), confirmLabel: '刪除系列', cancelLabel: '取消' }))) return;
+  if (selectedSeries.value !== series || !session.value.authenticated) return;
+  const response = await fetch(`/api/v1/series/${series.slug}`, {
     method: 'DELETE', credentials: 'same-origin',
     headers: { 'content-type': 'application/json', 'x-csrf-token': session.value.csrfToken },
     body: JSON.stringify({
-      expectedBlobSha: selectedSeries.value.baseBlobSha,
-      expectedBaseCommitSha: selectedSeries.value.baseCommitSha,
+      expectedBlobSha: series.baseBlobSha,
+      expectedBaseCommitSha: series.baseCommitSha,
       confirmed: true,
     }),
   });
@@ -865,7 +875,7 @@ async function saveToGit(): Promise<void> {
       cleanupCandidates = removedMediaRecords(selectedPost.value.source, editorSource.value, mediaResult.media);
       if (cleanupCandidates.length) {
         const names = cleanupCandidates.map((record) => record.key.split('/').pop() ?? record.key).join('、');
-        if (!window.confirm(`這次移除了 ${cleanupCandidates.length} 張圖片：${names}。儲存文章後，系統會刪除未被其他內容引用的媒體檔案；仍有引用的檔案會保留。是否繼續？`)) {
+        if (!(await confirm({ title: `這次移除了 ${cleanupCandidates.length} 張圖片：${names}。儲存文章後，系統會刪除未被其他內容引用的媒體檔案；仍有引用的檔案會保留。是否繼續？`, confirmLabel: '繼續儲存', cancelLabel: '取消' }))) {
           editorMessage.value = '已取消儲存，文章與媒體庫都沒有變更。';
           return;
         }
@@ -938,14 +948,16 @@ async function saveToGit(): Promise<void> {
 
 async function requestDelete(): Promise<void> {
   if (!selectedPost.value || !session.value.authenticated) return;
-  if (!window.confirm(`確定要刪除「${selectedPost.value.title}」？已上傳的圖片會保留。`)) return;
-  const response = await fetch(`/api/v1/posts/${selectedPost.value.slug}`, {
+  const post = selectedPost.value;
+  if (!(await confirm({ title: `確定要刪除「${post.title}」？`, description: '已上傳的圖片會保留。', confirmLabel: '刪除文章', cancelLabel: '取消' }))) return;
+  if (selectedPost.value !== post || !session.value.authenticated) return;
+  const response = await fetch(`/api/v1/posts/${post.slug}`, {
     method: 'DELETE',
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json', 'x-csrf-token': session.value.csrfToken },
     body: JSON.stringify({
-      expectedBlobSha: selectedPost.value.baseBlobSha,
-      expectedBaseCommitSha: selectedPost.value.baseCommitSha,
+      expectedBlobSha: post.baseBlobSha,
+      expectedBaseCommitSha: post.baseCommitSha,
       confirmed: true,
     }),
   });
@@ -962,12 +974,16 @@ function autosaveDraft(): void {
   editorMessage.value = '已暫存到這台裝置的目前瀏覽器；尚未儲存文章。';
 }
 
-function resizeSplit(delta: number): void {
-  splitRatio.value = Math.min(80, Math.max(20, splitRatio.value + delta));
+function updateSplitLayout(layout: number[]): void {
+  if (layout.length === 2) splitRatio.value = layout[0];
+}
+
+function saveSplitLayout(): void {
   localStorage.setItem('gcake:editor:split-ratio', String(splitRatio.value));
 }
 
-function persistSync(): void {
+function setSyncScroll(checked: boolean): void {
+  syncScroll.value = checked;
   localStorage.setItem('gcake:editor:sync-scroll', String(syncScroll.value));
 }
 
@@ -988,24 +1004,98 @@ function onPreviewScroll(): void {
   if (sourceElement.value && previewElement.value) synchronizeScroll(previewElement.value, sourceElement.value);
 }
 
-function startDividerDrag(event: PointerEvent): void {
-  const divider = event.currentTarget as HTMLElement;
-  const workspace = divider.parentElement;
-  if (!workspace) return;
-  const startX = event.clientX;
-  const startRatio = splitRatio.value;
-  const width = workspace.getBoundingClientRect().width;
-  const move = (moveEvent: PointerEvent) => {
-    splitRatio.value = Math.min(80, Math.max(20, startRatio + ((moveEvent.clientX - startX) / width) * 100));
-  };
-  const up = () => {
-    localStorage.setItem('gcake:editor:split-ratio', String(splitRatio.value));
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-  };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up, { once: true });
+function readAgentRecords(area: AgentArea): readonly AgentRecord[] {
+  const titles = new Map(posts.value.map(post => [post.slug, post.title]));
+  switch (area) {
+    case 'articles':
+      return filteredPosts.value.map(post => ({ id: post.slug, title: post.title, status: contentStatusLabel(post.status) }));
+    case 'series':
+      return series.value.map(item => ({ id: item.slug, title: item.title }));
+    case 'queue':
+      return releaseQueue.value?.items.map(item => ({
+        id: item.slug, title: item.title, status: releaseLabel(item.state), time: item.estimatedAt,
+      })) ?? [];
+    case 'releases':
+      return releaseQueue.value?.releases.map(record => ({
+        id: record.id, title: titles.get(record.slug) ?? '文章發布紀錄',
+        status: releaseLabel(record.state), time: record.slot,
+      })) ?? [];
+    case 'timeline':
+      return overviewSection.value === 'publishing' && workspaceMode.value === 'overview'
+        ? releasePanel.value?.readTimeline() ?? [] : [];
+    case 'substack':
+      return substackPanel.value?.readStatus() ?? [];
+    case 'website':
+      return deploymentStatus.value ? [{ id: 'website', title: '網站更新狀態', status: deploymentStatus.value.deployment }] : [];
+  }
 }
+
+const agentAvailable = () => session.value.authenticated && state.value === 'ready';
+function agentNavigationBlocked(): boolean {
+  return Boolean(saving.value || manualPublishing.value || mediaOpen.value || pendingOverview.value ||
+    (workspaceMode.value === 'overview' && (overviewSection.value === 'articles' && createPostOpen.value ||
+      overviewSection.value === 'series' && createSeriesOpen.value)) ||
+    (workspaceMode.value === 'post' && (articleDirty.value || recoveryConflict.value)) ||
+    (workspaceMode.value === 'series' && seriesDirty.value) || document.querySelector('[aria-modal="true"]'));
+}
+
+async function actOnAdminView(action: AgentAction, value: string, bridge: ReturnType<typeof createAgent>) {
+  const unavailable = { error: '此視圖或項目目前無法選取。' };
+  if (agentNavigationBlocked()) return { error: '請先完成目前的編輯或關閉對話框。' };
+  if (action === 'workspace') {
+    if (value !== 'articles' && value !== 'series' && value !== 'publishing') return unavailable;
+    await selectOverview(value);
+    return { ok: true, workspace: overviewSection.value };
+  }
+
+  if (workspaceMode.value !== 'overview') return unavailable;
+  if (action === 'timeline') {
+    if (overviewSection.value !== 'publishing' || releasePanel.value?.tab !== '執行紀錄' ||
+      !releaseQueue.value?.releases.some(record => record.id === value)) return unavailable;
+    return await releasePanel.value.showDetail(value) ? { ok: true, id: value } : unavailable;
+  }
+
+  const isFilter = action === 'series-filter';
+  if (isFilter
+    ? overviewSection.value !== 'articles' || (value !== 'all' && value !== 'standalone' && !series.value.some(item => item.slug === value))
+    : overviewSection.value !== 'publishing' || !['預計發布', '執行紀錄', '需處理'].includes(value)) return unavailable;
+  const label = isFilter ? '依系列篩選' : '查看內容';
+  const control = bridge.snapshot().find(item => item.component === 'select' && item.label === label && !item.offPage && !item.disabled);
+  if (!control) return unavailable;
+  const result = await bridge.act({ steps: [{ ref: control.ref, action: 'setValue', args: [value] }] });
+  return result.ok ? { ok: true, value } : unavailable;
+}
+
+let unregisterAgent: (() => void) | undefined;
+let agentBridge: ReturnType<typeof createAgent> | undefined;
+function setupAgentTools() {
+  const context = (document as Document & { modelContext?: AdminToolContext }).modelContext;
+  if (!context?.registerTool) return;
+  const bridge = agentBridge ??= createAgent({
+    allow: step => agentAvailable() && !agentNavigationBlocked() && step.component === 'select' && step.action === 'setValue' &&
+      !step.confirm && (step.label === '依系列篩選' || step.label === '查看內容'),
+  });
+  unregisterAgent = registerAdminAgent(context, {
+    available: agentAvailable,
+    snapshot: () => ({
+      workspace: workspaceMode.value === 'overview' ? overviewSection.value : workspaceMode.value,
+      seriesFilter: seriesFilter.value,
+      releaseView: releasePanel.value?.tab,
+    }),
+    records: readAgentRecords,
+    act: (action, value) => actOnAdminView(action, value, bridge),
+  });
+}
+
+watch(agentAvailable, (available) => {
+  if (available) {
+    try { setupAgentTools(); } catch { console.warn('後台唯讀工具無法註冊。'); }
+  } else {
+    unregisterAgent?.();
+    unregisterAgent = undefined;
+  }
+});
+onUnmounted(() => unregisterAgent?.());
 
 onMounted(() => {
   initializeTheme();
@@ -1036,7 +1126,7 @@ onMounted(() => {
         <a href="#series" :aria-current="overviewSection === 'series' ? 'page' : undefined" @click.prevent="selectOverview('series')">系列</a>
         <a href="#publishing" :aria-current="overviewSection === 'publishing' ? 'page' : undefined" @click.prevent="selectOverview('publishing')">發布管理</a>
       </nav>
-      <button class="theme-button" type="button" :aria-label="dark ? '切換至明亮主題' : '切換至暗色主題'" @click="toggleTheme">
+      <Button class="theme-button" type="button" :aria-label="dark ? '切換至明亮主題' : '切換至暗色主題'" @click="toggleTheme">
         <svg v-if="dark" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="4"/>
           <path :d="iconPaths.sun"/>
@@ -1044,7 +1134,7 @@ onMounted(() => {
         <svg v-else viewBox="0 0 24 24" aria-hidden="true">
           <path :d="iconPaths.moon"/>
         </svg>
-      </button>
+      </Button>
     </header>
     <main class="main-content">
       <section v-if="state === 'loading'" class="center-card" aria-live="polite">
@@ -1059,18 +1149,18 @@ onMounted(() => {
       <section v-else-if="state === 'error'" class="center-card" role="alert">
         <h1>目前無法開啟工作台</h1>
         <p>{{ safeMessage(message, '載入未完成，請重新整理後再試。') }}</p>
-        <button type="button" class="primary-action" @click="loadAdmin">重新載入</button>
+        <Button type="button" class="primary-action" pending-announcement="處理中" @click="loadAdmin">重新載入</Button>
       </section>
       <template v-else>
         <section v-if="pendingOverview" class="leave-confirmation" role="alert" aria-labelledby="leave-title">
           <h2 id="leave-title">目前修改尚未儲存</h2>
           <p>留在這裡可以繼續編輯；捨棄修改後才會離開。</p>
           <div role="group" aria-label="離開編輯確認" class="context-actions">
-            <button type="button" class="secondary-action" @click="pendingOverview = undefined">繼續編輯</button>
-            <button type="button" class="secondary-action danger-action" @click="finishOverview(pendingOverview)">捨棄修改並離開</button>
+            <Button type="button" class="secondary-action" @click="pendingOverview = undefined">繼續編輯</Button>
+            <Button type="button" class="secondary-action danger-action" @click="pendingOverview && finishOverview(pendingOverview)">捨棄修改並離開</Button>
           </div>
         </section>
-        <ReleaseQueuePanel v-if="session.authenticated" v-show="workspaceMode === 'overview' && overviewSection !== 'series'"
+        <ReleaseQueuePanel ref="releasePanel" v-if="session.authenticated" v-show="workspaceMode === 'overview' && overviewSection !== 'series'"
           :csrf-token="session.csrfToken" :compact="overviewSection !== 'publishing'" :series-titles="Object.fromEntries(series.map(item => [item.slug, item.title]))"
           @loaded="releaseQueue = $event" @view-publishing="selectOverview('publishing')" />
         <section v-if="workspaceMode === 'overview'" class="content-overview">
@@ -1082,47 +1172,48 @@ onMounted(() => {
                 <p class="muted">{{ filteredPosts.length }} 篇文章</p>
               </div>
               <div v-if="!createPostOpen" role="group" aria-label="文章清單操作">
-                <button type="button" class="primary-action" @click="createPostOpen = true">新增文章</button>
+                <Button type="button" class="primary-action" @click="createPostOpen = true">新增文章</Button>
               </div>
             </header>
             <form v-if="createPostOpen" class="creation-form new-post-form" @submit.prevent="createPost">
               <label>
                 <span>文章標題</span>
-                <input v-model="newPostTitle" type="text" required>
+                <Input v-model="newPostTitle" type="text" required />
               </label>
               <label>
                 <span>網址代稱</span>
-                <input v-model="newPostSlug" type="text" pattern="[a-z0-9][a-z0-9-]*" required>
+                <Input v-model="newPostSlug" type="text" pattern="[a-z0-9][a-z0-9-]*" required />
                 <small>文章網址最後一段，使用小寫英文、數字與連字號。</small>
               </label>
-              <details>
-                <summary>需要網址建議？</summary>
-                <button type="button" class="secondary-action" :disabled="slugSuggestionLoading" @click="generateNewPostSlug">建議網址代稱</button>
-                <p v-if="slugSuggestionMessage" role="status">{{ safeMessage(slugSuggestionMessage) }}</p>
-              </details>
+              <Collapsible>
+                <CollapsibleTrigger>需要網址建議？</CollapsibleTrigger>
+                <CollapsiblePanel hidden-until-found>
+                  <Button type="button" class="secondary-action" :disabled="slugSuggestionLoading" pending-announcement="處理中" @click="generateNewPostSlug">建議網址代稱</Button>
+                  <p v-if="slugSuggestionMessage" role="status">{{ safeMessage(slugSuggestionMessage) }}</p>
+                </CollapsiblePanel>
+              </Collapsible>
               <div role="group" aria-label="新增文章操作" class="context-actions">
-                <button class="primary-action" type="submit">建立無系列草稿</button>
-                <button class="secondary-action" type="button" @click="createPostOpen = false">取消</button>
+                <Button class="primary-action" type="submit">建立無系列草稿</Button>
+                <Button class="secondary-action" type="button" @click="createPostOpen = false">取消</Button>
               </div>
             </form>
-            <label class="series-filter">
-              <span>依系列篩選</span>
-              <select v-model="seriesFilter">
-                <option value="all">全部文章</option>
-                <option value="standalone">無系列</option>
-                <option v-for="item in series" :key="item.slug" :value="item.slug">{{ item.title }}</option>
-              </select>
-            </label>
+            <div class="admin-select-field series-filter">
+              <AdminSelect label="依系列篩選" v-model="seriesFilter">
+                <SelectItem value="all">全部文章</SelectItem>
+                <SelectItem value="standalone">無系列</SelectItem>
+                <SelectItem v-for="item in series" :key="item.slug" :value="item.slug">{{ item.title }}</SelectItem>
+              </AdminSelect>
+            </div>
             <p v-if="message" class="editor-message" aria-live="polite">{{ safeMessage(message) }}</p>
             <ul v-if="filteredPosts.length" class="item-list">
               <li v-for="post in filteredPosts" :key="post.slug">
-                <button class="post-button" type="button" @click="openPost(post.slug)">
+                <Button class="post-button" type="button" pending-announcement="處理中" @click="openPost(post.slug)">
                   <span>
                     <strong>{{ post.title }}</strong>
                     <small>{{ post.series.length ? post.series.map(item => item.title).join('、') : '無系列' }}</small>
                   </span>
                   <span class="badge">{{ contentStatusLabel(post.status) }}</span>
-                </button>
+                </Button>
               </li>
             </ul>
             <p v-else class="empty">這個篩選條件目前沒有文章。可以改選其他系列，或新增文章。</p>
@@ -1135,44 +1226,46 @@ onMounted(() => {
                 <p class="muted">{{ series.length }} 組系列</p>
               </div>
               <div v-if="!createSeriesOpen" role="group" aria-label="系列清單操作">
-                <button type="button" class="primary-action" @click="createSeriesOpen = true">新增系列</button>
+                <Button type="button" class="primary-action" @click="createSeriesOpen = true">新增系列</Button>
               </div>
             </header>
             <form v-if="createSeriesOpen" class="creation-form new-series-form" @submit.prevent="createSeries">
               <label>
                 <span>系列名稱</span>
-                <input v-model="newSeriesTitle" type="text" required>
+                <Input v-model="newSeriesTitle" type="text" required />
               </label>
               <label>
                 <span>網址代稱</span>
-                <input v-model="newSeriesSlug" type="text" pattern="[a-z0-9][a-z0-9-]*" required>
+                <Input v-model="newSeriesSlug" type="text" pattern="[a-z0-9][a-z0-9-]*" required />
                 <small>系列網址最後一段，使用小寫英文、數字與連字號。</small>
               </label>
               <div role="group" aria-label="新增系列操作" class="context-actions">
-                <button class="primary-action" type="submit">建立系列</button>
-                <button class="secondary-action" type="button" @click="createSeriesOpen = false">取消</button>
+                <Button class="primary-action" type="submit">建立系列</Button>
+                <Button class="secondary-action" type="button" @click="createSeriesOpen = false">取消</Button>
               </div>
             </form>
             <p v-if="message" class="editor-message" role="status">{{ safeMessage(message) }}</p>
             <ul v-if="series.length" class="series-list">
               <li v-for="item in series" :key="item.slug">
-                <button type="button" class="post-button" @click="openSeries(item.slug)">
+                <Button type="button" class="post-button" pending-announcement="處理中" @click="openSeries(item.slug)">
                   <span>
                     <strong>{{ item.title }}</strong>
                   </span>
                   <span class="badge">{{ item.postCount }} 篇</span>
-                </button>
+                </Button>
               </li>
             </ul>
             <p v-else class="empty">目前沒有系列。新增系列後即可加入文章。</p>
           </article>
-          <SubstackStatusPanel v-if="overviewSection === 'publishing'" :titles="Object.fromEntries(posts.map(post => [post.slug, post.title]))" @select="openPost" />
+          <SubstackStatusPanel ref="substackPanel" v-if="overviewSection === 'publishing'" :titles="Object.fromEntries(posts.map(post => [post.slug, post.title]))" @select="openPost" />
           <IndexStatusPanel v-if="overviewSection === 'publishing'" />
-          <details v-if="deploymentStatus && overviewSection === 'publishing'" class="workspace-settings">
-            <summary>網站更新狀態</summary>
-            <p>這是整個網站最近一次更新的狀態，不代表每篇文章都已公開。</p>
-            <p>{{ deploymentStatus.deployment }}</p>
-          </details>
+          <Collapsible v-if="deploymentStatus && overviewSection === 'publishing'" class="workspace-settings">
+            <CollapsibleTrigger>網站更新狀態</CollapsibleTrigger>
+            <CollapsiblePanel hidden-until-found>
+              <p>這是整個網站最近一次更新的狀態，不代表每篇文章都已公開。</p>
+              <p>{{ deploymentStatus.deployment }}</p>
+            </CollapsiblePanel>
+          </Collapsible>
         </section>
         <section v-if="workspaceMode === 'series' && selectedSeries && seriesManifest" class="editor-panel workspace-panel series-editor" aria-labelledby="series-editor-title">
           <div class="workspace-navigation">
@@ -1185,71 +1278,78 @@ onMounted(() => {
               <h1 id="series-editor-title">{{ seriesManifest.title }}</h1>
             </div>
             <div class="editor-actions" role="group" aria-label="系列主要操作">
-              <button type="button" class="secondary-action" :disabled="selectedSeriesStarted || saving" @click="addSection">新增章節</button>
-              <button type="button" class="primary-action compact" :disabled="!seriesDirty || saving" @click="saveSeries">儲存系列</button>
+              <Button type="button" class="secondary-action" :disabled="selectedSeriesStarted || saving" @click="addSection">新增章節</Button>
+              <Button type="button" class="primary-action compact" :disabled="!seriesDirty || saving" pending-announcement="處理中" @click="saveSeries">儲存系列</Button>
             </div>
           </div>
           <p v-if="selectedSeriesProgress" class="muted">已定稿 {{ selectedSeriesProgress.ready }}／{{ selectedSeriesProgress.total }} 篇；已標記公開 {{ selectedSeriesProgress.published }}／{{ selectedSeriesProgress.total }} 篇。</p>
           <p v-if="selectedSeriesStarted" class="lock-note">篇序已鎖定，因為這個系列已開始連載。仍可修改內容，儲存後會重新檢查。</p>
           <p v-else class="muted">拖曳把手或使用上下按鈕調整篇序，儲存系列後才會生效。</p>
           <p v-if="seriesMessage" class="editor-message" aria-live="polite">{{ safeMessage(seriesMessage) }}</p>
-          <details class="workspace-settings">
-            <summary>系列設定</summary>
-            <div class="series-metadata-fields">
-              <label>
-                <span>系列名稱</span>
-                <input :value="seriesManifest.title" :disabled="saving" type="text" required @input="editSeriesMetadata({ title: eventValue($event) })">
-              </label>
-              <label>
-                <span>網址代稱</span>
-                <input :value="seriesManifest.slug" :disabled="selectedSeriesStarted || saving" type="text" pattern="[a-z0-9][a-z0-9-]*" @input="editSeriesMetadata({ slug: eventValue($event) })">
-              </label>
-            </div>
-            <p class="muted">修改網址代稱會更新系列網址；已開始連載的系列不能修改。</p>
-            <details class="danger-settings">
-              <summary>刪除系列</summary>
-              <p>刪除系列會保留所有文章，文章將改為無系列。</p>
-              <div role="group" aria-label="刪除系列操作">
-                <button type="button" class="secondary-action danger-action" :disabled="selectedSeriesStarted" @click="deleteSeries">刪除系列</button>
+          <Collapsible class="workspace-settings">
+            <CollapsibleTrigger>系列設定</CollapsibleTrigger>
+            <CollapsiblePanel hidden-until-found>
+              <div class="series-metadata-fields">
+                <label>
+                  <span>系列名稱</span>
+                  <Input :value="seriesManifest.title" :disabled="saving" type="text" required @input="editSeriesMetadata({ title: eventValue($event) })" />
+                </label>
+                <label>
+                  <span>網址代稱</span>
+                  <Input :value="seriesManifest.slug" :disabled="selectedSeriesStarted || saving" type="text" pattern="[a-z0-9][a-z0-9-]*" @input="editSeriesMetadata({ slug: eventValue($event) })" />
+                </label>
               </div>
-              <p v-if="selectedSeriesStarted" class="muted">已開始連載，無法刪除這個系列。</p>
-            </details>
-          </details>
+              <p class="muted">修改網址代稱會更新系列網址；已開始連載的系列不能修改。</p>
+              <Collapsible class="danger-settings">
+                <CollapsibleTrigger>刪除系列</CollapsibleTrigger>
+                <CollapsiblePanel hidden-until-found>
+                  <p>刪除系列會保留所有文章，文章將改為無系列。</p>
+                  <div role="group" aria-label="刪除系列操作">
+                    <Button type="button" class="secondary-action danger-action" :disabled="selectedSeriesStarted" pending-announcement="處理中" @click="deleteSeries">刪除系列</Button>
+                  </div>
+                  <p v-if="selectedSeriesStarted" class="muted">已開始連載，無法刪除這個系列。</p>
+                </CollapsiblePanel>
+              </Collapsible>
+            </CollapsiblePanel>
+          </Collapsible>
           <section v-for="(section, sectionIndex) in seriesManifest.sections" :key="section.id" class="series-section">
             <header class="series-section-heading">
               <h2>{{ section.title }}</h2>
-              <details>
-                <summary>章節設定</summary>
-                <div class="series-section-fields">
-                  <label>
-                    <span>章節代稱</span>
-                    <input :value="section.id" type="text" :disabled="selectedSeriesStarted" @input="editSection(section.id, { id: eventValue($event) })">
-                  </label>
-                  <label>
-                    <span>章節標題</span>
-                    <input :value="section.title" :disabled="saving" type="text" @input="editSection(section.id, { title: eventValue($event) })">
-                  </label>
-                  <label>
-                    <span>章節進度</span>
-                    <select :value="section.status" :disabled="saving" @change="editSection(section.id, { status: eventValue($event) })">
-                      <option value="planned">規劃中</option>
-                      <option value="active">進行中</option>
-                      <option value="completed">已完成</option>
-                    </select>
-                  </label>
-                </div>
-                <div v-if="!selectedSeriesStarted" role="group" aria-label="章節排序操作" class="section-actions">
-                  <button type="button" :aria-label="`將 ${section.title} 往上移`" :disabled="sectionIndex === 0" @click="moveSection(sectionIndex, -1)">往上移</button>
-                  <button type="button" :aria-label="`將 ${section.title} 往下移`" :disabled="sectionIndex === seriesManifest.sections.length - 1" @click="moveSection(sectionIndex, 1)">往下移</button>
-                </div>
-                <details v-if="!selectedSeriesStarted">
-                  <summary>移除空白章節</summary>
-                  <p v-if="section.posts.length">請先移出章節內的文章。</p>
-                  <div role="group" aria-label="移除章節操作">
-                    <button type="button" class="danger-action secondary-action" :disabled="section.posts.length > 0" @click="removeSection(section.id)">刪除空白章節</button>
+              <Collapsible>
+                <CollapsibleTrigger>章節設定</CollapsibleTrigger>
+                <CollapsiblePanel hidden-until-found>
+                  <div class="series-section-fields">
+                    <label>
+                      <span>章節代稱</span>
+                      <Input :value="section.id" type="text" :disabled="selectedSeriesStarted" @input="editSection(section.id, { id: eventValue($event) })" />
+                    </label>
+                    <label>
+                      <span>章節標題</span>
+                      <Input :value="section.title" :disabled="saving" type="text" @input="editSection(section.id, { title: eventValue($event) })" />
+                    </label>
+                    <div class="admin-select-field">
+                      <AdminSelect label="章節進度" :model-value="section.status" :disabled="saving" @update:model-value="editSection(section.id, { status: $event })">
+                        <SelectItem value="planned">規劃中</SelectItem>
+                        <SelectItem value="active">進行中</SelectItem>
+                        <SelectItem value="completed">已完成</SelectItem>
+                      </AdminSelect>
+                    </div>
                   </div>
-                </details>
-              </details>
+                  <div v-if="!selectedSeriesStarted" role="group" aria-label="章節排序操作" class="section-actions">
+                    <Button type="button" :aria-label="`將 ${section.title} 往上移`" :disabled="sectionIndex === 0" @click="moveSection(sectionIndex, -1)">往上移</Button>
+                    <Button type="button" :aria-label="`將 ${section.title} 往下移`" :disabled="sectionIndex === seriesManifest.sections.length - 1" @click="moveSection(sectionIndex, 1)">往下移</Button>
+                  </div>
+                  <Collapsible v-if="!selectedSeriesStarted">
+                    <CollapsibleTrigger>移除空白章節</CollapsibleTrigger>
+                    <CollapsiblePanel hidden-until-found>
+                      <p v-if="section.posts.length">請先移出章節內的文章。</p>
+                      <div role="group" aria-label="移除章節操作">
+                        <Button type="button" class="danger-action secondary-action" :disabled="section.posts.length > 0" @click="removeSection(section.id)">刪除空白章節</Button>
+                      </div>
+                    </CollapsiblePanel>
+                  </Collapsible>
+                </CollapsiblePanel>
+              </Collapsible>
             </header>
             <ol class="series-order">
               <li v-for="(post, index) in section.posts" :key="post.slug" :class="{ 'is-dragging': draggedSeriesPost?.sectionId === section.id && draggedSeriesPost?.index === index, 'is-locked': selectedSeriesStarted }" :draggable="!selectedSeriesStarted" @dragstart="draggedSeriesPost = { sectionId: section.id, index }" @dragend="draggedSeriesPost = undefined" @dragover.prevent @drop.prevent="dropPost(section.id, index)">
@@ -1260,18 +1360,16 @@ onMounted(() => {
                   <small>{{ contentStatusLabel(post.status) }}</small>
                 </span>
                 <span v-if="!selectedSeriesStarted" class="order-actions" role="group" :aria-label="`調整第 ${index + 1} 篇順序`">
-                  <button type="button" aria-label="往上移" :disabled="index === 0" @click="movePost(section.id, index, -1)">↑</button>
-                  <button type="button" aria-label="往下移" :disabled="index === section.posts.length - 1" @click="movePost(section.id, index, 1)">↓</button>
+                  <Button type="button" aria-label="往上移" :disabled="index === 0" @click="movePost(section.id, index, -1)">↑</Button>
+                  <Button type="button" aria-label="往下移" :disabled="index === section.posts.length - 1" @click="movePost(section.id, index, 1)">↓</Button>
                 </span>
               </li>
             </ol>
-            <label v-if="availableStandalonePosts.length && !selectedSeriesStarted" class="add-series-post">
-              <span>加入無系列文章</span>
-              <select value="" @change="addPost(section.id, eventValue($event))">
-                <option value="" disabled>選擇文章</option>
-                <option v-for="post in availableStandalonePosts" :key="post.slug" :value="post.slug">{{ post.title }}</option>
-              </select>
-            </label>
+            <div v-if="availableStandalonePosts.length && !selectedSeriesStarted" class="admin-select-field add-series-post">
+              <AdminSelect label="加入無系列文章" model-value="" @update:model-value="addPost(section.id, $event)" placeholder="選擇文章">
+                <SelectItem v-for="post in availableStandalonePosts" :key="post.slug" :value="post.slug">{{ post.title }}</SelectItem>
+              </AdminSelect>
+            </div>
           </section>
         </section>
         <section v-if="workspaceMode === 'post' && selectedPost" class="editor-panel workspace-panel" aria-labelledby="editor-title">
@@ -1289,7 +1387,7 @@ onMounted(() => {
               </p>
             </div>
             <div class="editor-actions" role="group" aria-label="文章主要操作">
-              <button type="button" class="primary-action" :disabled="saving || manualPublishing" @click="saveToGit">{{ saving ? '儲存中…' : '儲存文章' }}</button>
+              <Button type="button" class="primary-action" :disabled="saving || manualPublishing" pending-announcement="處理中" @click="saveToGit">{{ saving ? '儲存中…' : '儲存文章' }}</Button>
             </div>
           </div>
           <p v-if="editorMessage" class="editor-message" aria-live="polite">{{ safeMessage(editorMessage) }}</p>
@@ -1299,35 +1397,36 @@ onMounted(() => {
               <p>目前修改仍在這裡。先複製備份，或選擇要使用的內容。</p>
             </div>
             <div class="recovery-choice">
-              <label>
-                處理方式
-                <select v-model="recoveryAction">
-                  <option value="copy">複製目前暫存</option>
-                  <option value="repository">載入較新的內容</option>
-                  <option value="merge">合併兩份內容再編輯</option>
-                </select>
-              </label>
+              <div class="admin-select-field">
+                <AdminSelect label="處理方式" v-model="recoveryAction">
+                  <SelectItem value="copy">複製目前暫存</SelectItem>
+                  <SelectItem value="repository">載入較新的內容</SelectItem>
+                  <SelectItem value="merge">合併兩份內容再編輯</SelectItem>
+                </AdminSelect>
+              </div>
               <div role="group" aria-label="版本衝突處理">
-                <button type="button" class="secondary-action" @click="resolveRecovery">執行選擇</button>
+                <Button type="button" class="secondary-action" @click="resolveRecovery">執行選擇</Button>
               </div>
             </div>
           </div>
           <div class="editor-view-tools">
-            <div class="editor-icon-tools" role="group" aria-label="文章編輯工具">
-              <button type="button" class="icon-action" :aria-label="`目前是${editorViewLabel(editorView)}，切換至${editorViewLabel(nextEditorView(editorView))}`" :title="`目前是${editorViewLabel(editorView)}，切換至${editorViewLabel(nextEditorView(editorView))}`" @click="setEditorView(nextEditorView(editorView))">
+            <Toolbar class="editor-icon-tools" aria-label="文章編輯工具">
+              <ToolbarButton type="button" class="icon-action" :aria-label="`目前是${editorViewLabel(editorView)}，切換至${editorViewLabel(nextEditorView(editorView))}`" :title="`目前是${editorViewLabel(editorView)}，切換至${editorViewLabel(nextEditorView(editorView))}`" @click="setEditorView(nextEditorView(editorView))">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path :d="iconPaths[editorView === 'markdown' ? 'eye' : editorView === 'rendered' ? 'split' : 'code']" />
                 </svg>
-              </button>
-              <button ref="mediaButtonElement" type="button" class="icon-action" aria-label="插入圖片" title="插入圖片" @click="openMediaLibrary">
+              </ToolbarButton>
+              <ToolbarButton type="button" class="icon-action" aria-label="插入圖片" title="插入圖片" @click="openMediaLibrary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path :d="iconPaths.image" />
                 </svg>
-              </button>
-            </div>
+              </ToolbarButton>
+            </Toolbar>
             <span class="current-view" aria-live="polite">{{ editorViewLabel(editorView) }}</span>
             <label v-if="editorView === 'split'" class="sync-control">
-              <input v-model="syncScroll" type="checkbox" @change="persistSync">
+              <Checkbox :checked="syncScroll" @update:checked="setSyncScroll($event === true)">
+                <CheckboxIndicator aria-hidden="true" />
+              </Checkbox>
               左右同步捲動
             </label>
           </div>
@@ -1335,155 +1434,188 @@ onMounted(() => {
             {{ preview.limitations[0]?.message }}
             <a href="#website-preview">前往網站預覽</a>
           </div>
-          <div class="editor-workspace" :data-view="editorView" :style="{ '--split-ratio': `${splitRatio}%` }" @paste="onEditorPaste" @dragover.prevent @drop.prevent="onEditorDrop">
-            <textarea ref="sourceElement" v-show="editorView !== 'rendered'" v-model="editorSource" class="source-editor" :disabled="saving" aria-label="文章原文" spellcheck="false" @scroll="onSourceScroll"></textarea>
-            <div v-if="editorView === 'split'" class="split-divider" role="separator" aria-label="調整編輯器與預覽寬度" aria-orientation="vertical" :aria-valuenow="splitRatio" tabindex="0" @pointerdown="startDividerDrag" @keydown.left.prevent="resizeSplit(-5)" @keydown.right.prevent="resizeSplit(5)"></div>
-            <article ref="previewElement" v-show="editorView !== 'markdown'" class="content-preview public-content" aria-label="即時預覽" v-html="preview.html" @scroll="onPreviewScroll"></article>
-          </div>
-          <details class="workspace-settings article-settings" aria-labelledby="article-settings-title">
-            <summary id="article-settings-title">文章設定</summary>
-            <section class="settings-section" aria-labelledby="basic-settings-title">
-              <div class="settings-section-heading">
-                <h3 id="basic-settings-title">基本資料</h3>
-                <p>標題與所屬系列，會顯示在文章清單。</p>
-              </div>
-              <div class="settings-fields">
-                <label>
-                  <span>文章標題</span>
-                  <input v-model="editorTitle" type="text" :disabled="saving" required>
-                </label>
-                <div class="readonly-field">
-                  <span>所屬系列</span>
-                  <p>{{ selectedPost.series.length ? selectedPost.series.map(item => item.title).join('、') : '無系列' }}</p>
-                  <small>文章歸屬請到系列頁調整。</small>
+          <Resizable
+            class="editor-workspace"
+            :data-view="editorView"
+            :layout="[splitRatio, 100 - splitRatio]"
+            :step="5"
+            :large-step="5"
+            :style="{ '--split-ratio': `${splitRatio}%` }"
+            @layout-change="updateSplitLayout"
+            @layout-commit="saveSplitLayout"
+            @paste="onEditorPaste"
+            @dragover.prevent
+            @drop.prevent="onEditorDrop"
+          >
+            <ResizablePanel v-show="editorView !== 'rendered'" class="editor-pane" :min-size="20">
+              <Textarea v-model:value="editorSource" :disabled="saving" aria-label="文章原文" spellcheck="false">
+                <template #render="{ props }">
+                  <textarea ref="sourceElement" v-bind="props" class="source-editor" @scroll="onSourceScroll"></textarea>
+                </template>
+              </Textarea>
+            </ResizablePanel>
+            <ResizableHandle v-show="editorView === 'split'" class="split-divider" aria-label="調整編輯器與預覽寬度" />
+            <ResizablePanel v-show="editorView !== 'markdown'" class="editor-pane" :min-size="20">
+              <article ref="previewElement" class="content-preview public-content" aria-label="即時預覽" v-html="preview.html" @scroll="onPreviewScroll"></article>
+            </ResizablePanel>
+          </Resizable>
+          <Collapsible class="workspace-settings article-settings" aria-labelledby="article-settings-title">
+            <CollapsibleTrigger id="article-settings-title">文章設定</CollapsibleTrigger>
+            <CollapsiblePanel hidden-until-found>
+              <section class="settings-section" aria-labelledby="basic-settings-title">
+                <div class="settings-section-heading">
+                  <h3 id="basic-settings-title">基本資料</h3>
+                  <p>標題與所屬系列，會顯示在文章清單。</p>
                 </div>
-              </div>
-            </section>
-            <section class="settings-section" aria-labelledby="url-settings-title">
-              <div class="settings-section-heading">
-                <h3 id="url-settings-title">文章網址</h3>
-                <p>已公開的文章，請謹慎修改網址。</p>
-              </div>
-              <div class="settings-fields">
-                <label>
-                  <span>網址代稱</span>
-                  <input v-model="editorSlug" type="text" :disabled="saving" inputmode="url" pattern="[a-z0-9][a-z0-9-]*" required aria-describedby="article-url-help">
-                </label>
-                <p id="article-url-help" class="field-help">這是文章網址的最後一段；修改後，文章網址也會改變。</p>
-                <div role="group" aria-label="文章網址建議">
-                  <button type="button" class="secondary-action" :disabled="saving || editorSlugSuggestionLoading || !editorTitle.trim()" @click="generateEditorSlug">建議網址代稱</button>
-                </div>
-                <p v-if="editorSlugSuggestionMessage" role="status">{{ safeMessage(editorSlugSuggestionMessage) }}</p>
-              </div>
-            </section>
-            <p class="settings-save-hint">修改完成後，請按上方「儲存文章」。</p>
-          </details>
-          <details class="workspace-settings article-management" aria-labelledby="article-management-title">
-            <summary id="article-management-title">其他管理</summary>
-            <section class="management-row">
-              <div>
-                <h3>裝置備份</h3>
-                <p>只保存在目前瀏覽器，不會儲存到網站或發布。</p>
-              </div>
-              <div role="group" aria-label="暫存操作">
-                <button type="button" class="secondary-action" @click="autosaveDraft">暫存到這台裝置</button>
-              </div>
-            </section>
-            <section class="management-row danger-settings">
-              <div>
-                <h3>刪除文章</h3>
-                <p>已上傳的圖片會保留，刪除前還需要確認。</p>
-              </div>
-              <div role="group" aria-label="刪除文章操作">
-                <button type="button" class="secondary-action danger-action" :disabled="!selectedPost.baseBlobSha || saving" @click="requestDelete">刪除文章</button>
-              </div>
-            </section>
-          </details>
-          <details class="workspace-settings" id="website-preview">
-            <summary>檢查網站實際版面</summary>
-            <p>網站預覽會使用目前內容，不會直接公開，也不會先儲存文章。</p>
-            <p v-if="formalPreviewMessage" aria-live="polite">{{ safeMessage(formalPreviewMessage) }}</p>
-            <div class="context-actions" role="group" aria-label="網站預覽操作">
-              <a v-if="formalPreview?.status === 'ready' && formalPreview.url" class="primary-action" :href="formalPreview.url" target="_blank" rel="noreferrer">開啟網站預覽</a>
-              <button type="button" class="secondary-action" @click="requestFormalPreview">建立網站預覽</button>
-            </div>
-          </details>
-          <section class="publishing-center" aria-labelledby="publishing-title">
-            <details class="workspace-settings">
-              <summary id="publishing-title">發布設定與結果</summary>
-              <p>儲存文章不會直接發布。定稿後，符合條件便會加入排程。</p>
-              <p>{{ contentStatusLabel(selectedPost.status) }} · {{ releaseEstimate(selectedCandidate?.estimatedAt) }}</p>
-              <p>{{ selectedPost.status === 'draft' ? '完成文章後，請確認定稿。' : selectedPost.status === 'published' ? '文章已標記公開，實際結果仍以公開確認紀錄為準。' : eligibilityReason(selectedCandidate?.reason) }}</p>
-              <div v-if="selectedPost.status === 'draft'" role="group" aria-label="定稿操作">
-                <button type="button" class="secondary-action" :disabled="saving || !selectedPost.baseBlobSha" @click="finalizePost">確認定稿</button>
-                <p class="muted">定稿時會一併儲存；新文章請先儲存一次。</p>
-              </div>
-              <details v-if="selectedPost.status === 'ready'">
-                <summary>立即發布這篇文章</summary>
-                <p>這是人工例外操作。使用目前已儲存的內容；公開仍需網站更新與查證，不代表其他平台已同步或寄送通知。</p>
-                <div role="group" aria-label="人工發布操作">
-                  <button type="button" class="secondary-action" :disabled="manualPublishing || saving || articleDirty || !selectedPost.baseBlobSha" @click="publishNow">{{ manualPublishing ? '正在處理…' : '立即發布' }}</button>
-                </div>
-                <p v-if="articleDirty" class="muted">請先儲存目前修改，再進行發布。</p>
-              </details>
-              <details>
-                <summary>舊文章的公開日期</summary>
-                <p>這是舊文章保留的日期設定；一般排程請到發布管理調整。</p>
-                <section class="schedule-panel">
+                <div class="settings-fields">
                   <label>
-                    日期
-                    <input v-model="scheduleDate" type="date">
+                    <span>文章標題</span>
+                    <Input v-model="editorTitle" type="text" :disabled="saving" required />
                   </label>
-                  <label>
-                    時間
-                    <input v-model="scheduleTime" type="time">
-                  </label>
-                  <div role="group" aria-label="文章日期操作">
-                    <button type="button" class="secondary-action" @click="applySchedule">套用到文章</button>
+                  <div class="readonly-field">
+                    <span>所屬系列</span>
+                    <p>{{ selectedPost.series.length ? selectedPost.series.map(item => item.title).join('、') : '無系列' }}</p>
+                    <small>文章歸屬請到系列頁調整。</small>
                   </div>
-                  <p v-if="activeSchedule" class="schedule-state">{{ safeMessage(activeSchedule.label) }} · {{ safeMessage(activeSchedule.detail) }}</p>
-                </section>
-              </details>
-              <div class="target-grid">
-                <article>
-                  <strong>GitHub Pages</strong>
-                  <span class="badge">{{ pagesSummary?.label ?? (targetState('github_pages') ? publicationStatusLabel(targetState('github_pages')!.status) : '尚無發布紀錄') }}</span>
-                  <template v-if="pagesSummary">
-                    <small>部署：{{ pagesSummary.deployment }}</small>
-                    <small>公開驗證：{{ pagesSummary.verification }}</small>
-                    <small v-if="pagesSummary.verifiedAt">驗證時間：{{ pagesSummary.verifiedAt }}</small>
-                    <a v-if="pagesSummary.url" :href="pagesSummary.url" target="_blank" rel="noopener noreferrer">查看已驗證文章</a>
-                    <small>依已保存的發布與查核紀錄；讀取不會重新驗證，也不代表目前內容再次驗證。</small>
-                  </template>
-                  <small v-else>網站更新與公開確認分開記錄。</small>
-                </article>
-
+                </div>
+              </section>
+              <section class="settings-section" aria-labelledby="url-settings-title">
+                <div class="settings-section-heading">
+                  <h3 id="url-settings-title">文章網址</h3>
+                  <p>已公開的文章，請謹慎修改網址。</p>
+                </div>
+                <div class="settings-fields">
+                  <label>
+                    <span>網址代稱</span>
+                    <Input v-model="editorSlug" type="text" :disabled="saving" inputmode="url" pattern="[a-z0-9][a-z0-9-]*" required aria-describedby="article-url-help" />
+                  </label>
+                  <p id="article-url-help" class="field-help">這是文章網址的最後一段；修改後，文章網址也會改變。</p>
+                  <div role="group" aria-label="文章網址建議">
+                    <Button type="button" class="secondary-action" :disabled="saving || editorSlugSuggestionLoading || !editorTitle.trim()" pending-announcement="處理中" @click="generateEditorSlug">建議網址代稱</Button>
+                  </div>
+                  <p v-if="editorSlugSuggestionMessage" role="status">{{ safeMessage(editorSlugSuggestionMessage) }}</p>
+                </div>
+              </section>
+              <p class="settings-save-hint">修改完成後，請按上方「儲存文章」。</p>
+            </CollapsiblePanel>
+          </Collapsible>
+          <Collapsible class="workspace-settings article-management" aria-labelledby="article-management-title">
+            <CollapsibleTrigger id="article-management-title">其他管理</CollapsibleTrigger>
+            <CollapsiblePanel hidden-until-found>
+              <section class="management-row">
+                <div>
+                  <h3>裝置備份</h3>
+                  <p>只保存在目前瀏覽器，不會儲存到網站或發布。</p>
+                </div>
+                <div role="group" aria-label="暫存操作">
+                  <Button type="button" class="secondary-action" @click="autosaveDraft">暫存到這台裝置</Button>
+                </div>
+              </section>
+              <section class="management-row danger-settings">
+                <div>
+                  <h3>刪除文章</h3>
+                  <p>已上傳的圖片會保留，刪除前還需要確認。</p>
+                </div>
+                <div role="group" aria-label="刪除文章操作">
+                  <Button type="button" class="secondary-action danger-action" :disabled="!selectedPost.baseBlobSha || saving" pending-announcement="處理中" @click="requestDelete">刪除文章</Button>
+                </div>
+              </section>
+            </CollapsiblePanel>
+          </Collapsible>
+          <Collapsible class="workspace-settings" id="website-preview">
+            <CollapsibleTrigger>檢查網站實際版面</CollapsibleTrigger>
+            <CollapsiblePanel hidden-until-found>
+              <p>網站預覽會使用目前內容，不會直接公開，也不會先儲存文章。</p>
+              <p v-if="formalPreviewMessage" aria-live="polite">{{ safeMessage(formalPreviewMessage) }}</p>
+              <div class="context-actions" role="group" aria-label="網站預覽操作">
+                <a v-if="formalPreview?.status === 'ready' && formalPreview.url" class="primary-action" :href="formalPreview.url" target="_blank" rel="noreferrer">開啟網站預覽</a>
+                <Button type="button" class="secondary-action" pending-announcement="處理中" @click="requestFormalPreview">建立網站預覽</Button>
               </div>
-              <SubstackStatusPanel v-if="selectedPost.baseBlobSha" :slug="selectedPost.slug" />
-              <p v-else class="muted">尚未儲存的文章沒有可查核的平台狀態。</p>
-              <p v-if="publicationMessage" class="editor-message" aria-live="polite">{{ safeMessage(publicationMessage) }}</p>
-            </details>
+            </CollapsiblePanel>
+          </Collapsible>
+          <section class="publishing-center" aria-labelledby="publishing-title">
+            <Collapsible class="workspace-settings">
+              <CollapsibleTrigger id="publishing-title">發布設定與結果</CollapsibleTrigger>
+              <CollapsiblePanel hidden-until-found>
+                <p>儲存文章不會直接發布。定稿後，符合條件便會加入排程。</p>
+                <p>{{ contentStatusLabel(selectedPost.status) }} · {{ releaseEstimate(selectedCandidate?.estimatedAt) }}</p>
+                <p>{{ selectedPost.status === 'draft' ? '完成文章後，請確認定稿。' : selectedPost.status === 'published' ? '文章已標記公開，實際結果仍以公開確認紀錄為準。' : eligibilityReason(selectedCandidate?.reason) }}</p>
+                <div v-if="selectedPost.status === 'draft'" role="group" aria-label="定稿操作">
+                  <Button type="button" class="secondary-action" :disabled="saving || !selectedPost.baseBlobSha" pending-announcement="處理中" @click="finalizePost">確認定稿</Button>
+                  <p class="muted">定稿時會一併儲存；新文章請先儲存一次。</p>
+                </div>
+                <Collapsible v-if="selectedPost.status === 'ready'">
+                  <CollapsibleTrigger>立即發布這篇文章</CollapsibleTrigger>
+                  <CollapsiblePanel hidden-until-found>
+                    <p>這是人工例外操作。使用目前已儲存的內容；公開仍需網站更新與查證，不代表其他平台已同步或寄送通知。</p>
+                    <div role="group" aria-label="人工發布操作">
+                      <Button type="button" class="secondary-action" :disabled="manualPublishing || saving || articleDirty || !selectedPost.baseBlobSha" pending-announcement="處理中" @click="publishNow">{{ manualPublishing ? '正在處理…' : '立即發布' }}</Button>
+                    </div>
+                    <p v-if="articleDirty" class="muted">請先儲存目前修改，再進行發布。</p>
+                  </CollapsiblePanel>
+                </Collapsible>
+                <Collapsible>
+                  <CollapsibleTrigger>舊文章的公開日期</CollapsibleTrigger>
+                  <CollapsiblePanel hidden-until-found>
+                    <p>這是舊文章保留的日期設定；一般排程請到發布管理調整。</p>
+                    <section class="schedule-panel">
+                      <label>
+                        日期
+                        <input v-model="scheduleDate" type="date">
+                      </label>
+                      <label>
+                        時間
+                        <input v-model="scheduleTime" type="time">
+                      </label>
+                      <div role="group" aria-label="文章日期操作">
+                        <Button type="button" class="secondary-action" @click="applySchedule">套用到文章</Button>
+                      </div>
+                      <p v-if="activeSchedule" class="schedule-state">{{ safeMessage(activeSchedule.label) }} · {{ safeMessage(activeSchedule.detail) }}</p>
+                    </section>
+                  </CollapsiblePanel>
+                </Collapsible>
+                <div class="target-grid">
+                  <article>
+                    <strong>GitHub Pages</strong>
+                    <span class="badge">{{ pagesSummary?.label ?? (targetState('github_pages') ? publicationStatusLabel(targetState('github_pages')!.status) : '尚無發布紀錄') }}</span>
+                    <template v-if="pagesSummary">
+                      <small>部署：{{ pagesSummary.deployment }}</small>
+                      <small>公開驗證：{{ pagesSummary.verification }}</small>
+                      <small v-if="pagesSummary.verifiedAt">驗證時間：{{ pagesSummary.verifiedAt }}</small>
+                      <a v-if="pagesSummary.url" :href="pagesSummary.url" target="_blank" rel="noopener noreferrer">查看已驗證文章</a>
+                      <small>依已保存的發布與查核紀錄；讀取不會重新驗證，也不代表目前內容再次驗證。</small>
+                    </template>
+                    <small v-else>網站更新與公開確認分開記錄。</small>
+                  </article>
+
+                </div>
+                <SubstackStatusPanel v-if="selectedPost.baseBlobSha" :slug="selectedPost.slug" />
+                <p v-else class="muted">尚未儲存的文章沒有可查核的平台狀態。</p>
+                <p v-if="publicationMessage" class="editor-message" aria-live="polite">{{ safeMessage(publicationMessage) }}</p>
+              </CollapsiblePanel>
+            </Collapsible>
           </section>
         </section>
-        <div v-if="mediaOpen" class="dialog-backdrop" @click.self="closeMediaLibrary" @keydown="onMediaKeydown">
-          <section ref="mediaDialogElement" class="media-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="media-title" aria-describedby="media-drop-help" @paste="onEditorPaste" @dragover.prevent @drop.prevent="onEditorDrop">
+        <Dialog v-model:open="mediaOpen" close-on-outside-press>
+          <DialogBackdrop class="dialog-backdrop" />
+          <DialogContent class="media-dialog" initial-focus="content" :final-focus="() => mediaButtonElement" @paste="onEditorPaste" @dragover.prevent @drop.prevent="onEditorDrop">
             <header class="media-header">
               <div>
                 <p class="eyebrow">文章圖片</p>
-                <h2 id="media-title">媒體庫</h2>
+                <DialogTitle>媒體庫</DialogTitle>
               </div>
               <div role="group" aria-label="媒體庫主要操作" class="context-actions">
-                <button type="button" class="primary-action" @click="pickerElement?.click()">上傳圖片</button>
-                <button type="button" class="secondary-action" @click="closeMediaLibrary">關閉</button>
+                <Button type="button" class="primary-action" @click="pickerElement?.click()">上傳圖片</Button>
+                <Button type="button" class="secondary-action" @click="closeMediaLibrary">關閉</Button>
               </div>
             </header>
-            <p id="media-drop-help" class="media-drop-help">可以直接貼上圖片，或將圖片拖入這裡。貼上或拖入後，圖片會插入目前文章。</p>
+            <DialogDescription class="media-drop-help">可以直接貼上圖片，或將圖片拖入這裡。貼上或拖入後，圖片會插入目前文章。</DialogDescription>
             <div class="media-tools">
               <label>
                 <span>搜尋媒體</span>
-                <input v-model="mediaSearch" type="search" @input="loadMedia">
+                <Input :value="mediaSearch" type="search" @value-change="updateMediaSearch" />
               </label>
-              <input ref="pickerElement" class="visually-hidden" type="file" accept="image/webp,image/png,image/svg+xml" @change="onFileChange">
+              <input ref="pickerElement" class="visually-hidden" type="file" tabindex="-1" aria-hidden="true" accept="image/webp,image/png,image/svg+xml" @change="onFileChange">
             </div>
             <p v-if="mediaMessage" class="editor-message" aria-live="polite">{{ safeMessage(mediaMessage) }}</p>
             <ul class="media-grid">
@@ -1492,30 +1624,41 @@ onMounted(() => {
                 <strong>{{ item.key.split('/').pop() }}</strong>
                 <small>{{ item.width }}×{{ item.height }} · {{ Math.ceil(item.size / 1024) }} KB</small>
                 <div class="media-card-actions" role="group" :aria-label="`圖片操作 ${item.key.split('/').pop()}`">
-                  <button type="button" @click="insertMedia(item)">插入文章</button>
+                  <Button type="button" @click="insertMedia(item)">插入文章</Button>
                 </div>
-                <details>
-                  <summary>圖片管理</summary>
-                  <label>
-                    處理方式
-                    <select v-model="mediaActions[item.id]">
-                      <option value="" disabled>請選擇</option>
-                      <option value="copy">複製圖片網址</option>
-                      <option value="usage">查看使用位置</option>
-                      <option value="replace">替換圖片</option>
-                      <option value="delete">刪除圖片</option>
-                    </select>
-                  </label>
-                  <div role="group" :aria-label="`管理圖片 ${item.key.split('/').pop()}`">
-                    <button type="button" class="secondary-action" :disabled="!mediaActions[item.id]" @click="runMediaAction(item)">執行選擇</button>
-                  </div>
-                </details>
+                <Collapsible>
+                  <CollapsibleTrigger>圖片管理</CollapsibleTrigger>
+                  <CollapsiblePanel hidden-until-found>
+                    <div class="admin-select-field">
+                      <AdminSelect label="處理方式" v-model="mediaActions[item.id]" placeholder="請選擇">
+                        <SelectItem value="copy">複製圖片網址</SelectItem>
+                        <SelectItem value="usage">查看使用位置</SelectItem>
+                        <SelectItem value="replace">替換圖片</SelectItem>
+                        <SelectItem value="delete">刪除圖片</SelectItem>
+                      </AdminSelect>
+                    </div>
+                    <div role="group" :aria-label="`管理圖片 ${item.key.split('/').pop()}`">
+                      <Button type="button" class="secondary-action" :disabled="!mediaActions[item.id]" pending-announcement="處理中" @click="runMediaAction(item)">執行選擇</Button>
+                    </div>
+                  </CollapsiblePanel>
+                </Collapsible>
               </li>
             </ul>
             <p v-if="!media.length" class="empty">沒有符合條件的媒體。</p>
-            <input ref="replaceElement" class="visually-hidden" type="file" accept="image/webp,image/png,image/svg+xml" @change="onFileChange($event, selectedMedia?.id)">
-          </section>
-        </div>
+            <input ref="replaceElement" class="visually-hidden" type="file" tabindex="-1" aria-hidden="true" accept="image/webp,image/png,image/svg+xml" @change="onFileChange($event, selectedMedia?.id)">
+            <AlertDialog :controller="confirmMediaDeletion.controller">
+              <AlertDialogBackdrop />
+              <MediaDeleteContent v-slot="{ state }">
+                <AlertDialogTitle>確定刪除「{{ state.payload?.name }}」？</AlertDialogTitle>
+                <div class="context-actions">
+                  <AlertDialogClose class="secondary-action">取消</AlertDialogClose>
+                  <AlertDialogClose class="secondary-action danger-action" value="confirm">刪除</AlertDialogClose>
+                </div>
+              </MediaDeleteContent>
+            </AlertDialog>
+          </DialogContent>
+        </Dialog>
+        <OverlayHost />
       </template>
     </main>
   </div>

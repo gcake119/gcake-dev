@@ -11,6 +11,43 @@ import * as editorViews from './editor-state';
 import {statusPresentation,emptyStatusState,type DraftStatus} from './substack-status';
 import { iconPaths } from '../../../src/components/icon-paths';
 
+import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent as MediaDeleteContent, AlertDialogTitle, createConfirm } from '@ui-sdk/vue/alert-dialog';
+import { Button } from '@ui-sdk/vue/button';
+import { Input } from '@ui-sdk/vue/input';
+import { Textarea } from '@ui-sdk/vue/textarea';
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/vue/collapsible';
+import { Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/vue/dialog';
+import { OverlayHost } from '@ui-sdk/vue/overlays';
+import { SelectItem } from '@ui-sdk/vue/select';
+import { Timeline, TimelineItem, TimelineTime } from '@ui-sdk/vue/timeline';
+import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/vue/resizable';
+import { Toolbar, ToolbarButton } from '@ui-sdk/vue/toolbar';
+
+const sdkComponents = {
+  AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogTitle, MediaDeleteContent,
+  Button, Input, Textarea, Checkbox, CheckboxIndicator, Collapsible, CollapsiblePanel, CollapsibleTrigger,
+  Dialog, DialogBackdrop, DialogContent, DialogDescription, DialogTitle, OverlayHost, SelectItem,
+  Timeline, TimelineItem, TimelineTime, Toolbar, ToolbarButton, Resizable, ResizableHandle, ResizablePanel,
+};
+
+async function compileAdminSelect() {
+  const source = await readFile(new URL('./AdminSelect.vue', import.meta.url), 'utf8');
+  const { descriptor } = parse(source);
+  const { content } = compileScript(descriptor, { id: 'workflow-select', inlineTemplate: true });
+  const url = new URL(`.workflow-select-${process.pid}.mjs`, import.meta.url);
+  await writeFile(url, ts.transpileModule(content, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText);
+  try {
+    return (await import(url.href)).default;
+  } finally {
+    await unlink(url);
+  }
+}
+
+const adminSelect = compileAdminSelect();
+
 // Render the actual Vue template, using synthetic state instead of production APIs.
 async function render(file: string, overrides: Record<string, unknown> = {}) {
   const source = await readFile(new URL(file, import.meta.url), 'utf8');
@@ -27,9 +64,9 @@ async function render(file: string, overrides: Record<string, unknown> = {}) {
       ...defaults, state: 'ready', workspaceMode: 'overview', overviewSection: 'articles',
       session: { authenticated: true, user: { login: '驗收作者' } },
       posts: [], filteredPosts: [], series: [], media: [], publicationStates: [], mediaActions: {}, queueActions: {}, recordActions: {}, knownFixed: {},
-      iconPaths, nextEditorView: editorViews.nextEditorView, editorViewLabel: editorViews.editorViewLabel,
+      confirmMediaDeletion: createConfirm(), iconPaths, nextEditorView: editorViews.nextEditorView, editorViewLabel: editorViews.editorViewLabel,
       preview: { html: '<p>未儲存的內容</p>', limitations: [] }, editorView: 'markdown',
-      editorTitle: '驗收文章', editorSlug: 'acceptance', editorSource: '# 未儲存的內容',
+      splitRatio: 50, editorTitle: '驗收文章', editorSlug: 'acceptance', editorSource: '# 未儲存的內容',
       targetState: () => undefined, contentStatusLabel: (s: string) => s,
       releaseEstimate: () => '預計週四 07:00 起', eligibilityReason: () => '符合排程條件',
       publicationStatusLabel: () => '需人工處理', previewStatusLabel: () => '準備中',
@@ -38,6 +75,8 @@ async function render(file: string, overrides: Record<string, unknown> = {}) {
     };
     const component = { ssrRender, setup: () => state };
     const app = createSSRApp(component);
+    for (const [name, component] of Object.entries(sdkComponents)) app.component(name, component);
+    app.component('AdminSelect', await adminSelect);
     app.component('ReleaseQueuePanel', { template: '<section aria-label="發布摘要">下一篇</section>' });
     app.component('SubstackStatusPanel', { props:['slug'], template:'<section class="substack-mount" :data-scope="slug || \'list\'"></section>' });
     app.component('IndexStatusPanel', { template: '<section aria-label="搜尋索引"></section>' });
@@ -46,7 +85,7 @@ async function render(file: string, overrides: Record<string, unknown> = {}) {
   } finally { await unlink(url); }
 }
 const post = { title: '驗收文章', slug: 'acceptance', source: '# 未儲存的內容', status: 'ready', series: [], baseBlobSha: 'blob' };
-const buttons = (el: any) => [...el.querySelectorAll('button')].map((b: any) => b.textContent.trim());
+const buttons = (el: any) => [...el.querySelectorAll('button:not([role="combobox"])')].map((b: any) => b.textContent.trim());
 
 test('focused-navigation: articles are the default with distinct workspace links and no open creation form', async () => {
   const doc = await render('./App.vue');
@@ -133,7 +172,6 @@ test('queue-action: per-article and series actions have independent scope with n
   assert.ok(groups.length >= 2);
   for(const g of groups)assert.ok(buttons(g).length<=2, g.getAttribute('aria-label')!);
   assert.equal([...doc.querySelectorAll('button')].filter(b=>b.textContent.includes('暫停整個系列')).length,1);
-  assert.ok(doc.querySelector('option[value="cancel"]') === null, 'unknown fixed status offers no cancellation');
   assert.match(doc.body.textContent!, /尚無固定時間的確認結果/);
 });
 
@@ -188,6 +226,7 @@ async function withActualWorkspace(run: (state: any) => Promise<void>) {
   const source=await readFile(new URL('./App.vue',import.meta.url),'utf8');
   const {descriptor}=parse(source);
   const compiled=compileScript(descriptor,{id:'workflow-runtime'}).content
+    .replace("import AdminSelect from './AdminSelect.vue';",'const AdminSelect = {};')
     .replace("import ReleaseQueuePanel from './ReleaseQueuePanel.vue';",'const ReleaseQueuePanel = {};')
     .replace("import SubstackStatusPanel from './SubstackStatusPanel.vue';",'const SubstackStatusPanel = {};')
     .replace("import IndexStatusPanel from './IndexStatusPanel.vue';",'const IndexStatusPanel = {};');
@@ -283,16 +322,13 @@ test('actual-view-position: a full cycle restores the source cursor and reading 
   });
 });
 
-test('actual-media-entry: opens directly, closes without edits and restores focus', async () => {
+test('actual-media-entry: requests media and keeps draft unchanged on close', async () => {
   await withActualWorkspace(async s => {
-    let focused = '';
-    s.mediaDialogElement.value = {focus(){focused='dialog';}};
-    s.mediaButtonElement.value = {focus(){focused='image';}};
     globalThis.fetch = async () => new Response(JSON.stringify({media:[]}));
     const before=s.editorSource.value;
     await s.openMediaLibrary();
-    assert.equal(s.mediaOpen.value,true);assert.equal(focused,'dialog');
-    s.closeMediaLibrary();assert.equal(s.mediaOpen.value,false);assert.equal(focused,'image');
+    assert.equal(s.mediaOpen.value,true);
+    s.closeMediaLibrary();assert.equal(s.mediaOpen.value,false);
     assert.equal(s.editorSource.value,before);
   });
 });
@@ -356,12 +392,11 @@ for (const priorConflict of [false, true]) {
   });
 }
 
-test('actual-body-media-focus: direct paste and drop preserve editing focus while dialog insertion restores entry focus', async () => {
+test('actual-body-media-focus: direct paste and drop preserve editing focus and dialog insertion closes media', async () => {
   await withActualWorkspace(async s => {
     const bitmap=globalThis.createImageBitmap;
     globalThis.createImageBitmap=async()=>({width:10,height:10,close(){}}) as any;
     let focused='body';
-    s.mediaButtonElement.value={focus(){focused='image';}};
     try {
       globalThis.fetch=async(_url,init)=>new Response(JSON.stringify(init?.method==='POST'
         ?{id:'image',key:'picture.png',url:'/focus-image.png',width:10,height:10,size:5}:{media:[]}));
@@ -376,7 +411,6 @@ test('actual-body-media-focus: direct paste and drop preserve editing focus whil
       s.mediaOpen.value=true;
       await s.onEditorPaste({clipboardData:{files:[file]},preventDefault(){}});
       assert.equal(s.mediaOpen.value,false);
-      assert.equal(focused,'image');
     } finally {globalThis.createImageBitmap=bitmap;}
   });
 });
