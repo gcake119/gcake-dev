@@ -4,8 +4,8 @@ description: 從系列寫作的需求出發，整理內容、編輯、發布與�
 status: planned
 featured: false
 editorial:
-  currentPost: blog-system-publication-evidence
-  nextPost: blog-system-article-discovery
+  currentPost: blog-system-article-discovery
+  nextPost: blog-system-ai-development-workflow
 source:
   type: local
 canonical:
@@ -55,8 +55,8 @@ sections:
     status: planned
     posts:
       - slug: blog-system-article-discovery
-        status: planned
-        workingTitle: "文章多了之後，我開始思考怎麼讓讀者找到內容"
+        status: draft
+        workingTitle: "讓讀者用自己的話，找到想看的文章"
       - slug: blog-system-ai-development-workflow
         status: planned
         workingTitle: "ChatGPT 負責討論架構、Codex 負責實作，這套分工怎麼形成？"
