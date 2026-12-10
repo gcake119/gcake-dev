@@ -1,18 +1,18 @@
 # 《我的技術部落格，是怎麼慢慢變成一套系統的？》連載進度與銜接紀錄
 
-> 狀態：2026-11-12 更新至第 09 篇定稿。
+> 狀態：2026-12-10 更新至第 10 篇定稿。
 > 本文件保存跨篇寫作脈絡。篇目企劃見 [series-plan.md](series-plan.md)；可重用格式見 [通用模板](../_templates/progress-and-handoff.md)。
 > 定稿、發布資格與實際公開分開記錄，不以交接文件代替正文、manifest 或公開證據。
 
 ## 目前總覽
 
 - 規劃：四章、12 篇；原第二章三篇取消，後續章節與篇序順延。
-- 已討論並正式定稿：9 篇。
+- 已討論並正式定稿：10 篇。
 - 第 01 篇正式標題：〈以「系列連載」為核心的發表形式〉。
 - 正文：`src/content/posts/blog-system/blog-system-serial-publication.md`。
 - Series manifest：`src/content/series/blog-system.yaml`。
-- 發布狀態：第 01～09 篇正文與 manifest 均為 draft，其餘 3 篇 planned。定稿沒有自動轉 ready、沒有設定發布日期或啟用排程；本系列也沒有開始連載授權。
-- 下一篇：第 10 篇〈文章多了之後，我開始思考怎麼讓讀者找到內容〉（候選標題）。
+- 發布狀態：第 01～10 篇正文與 manifest 均為 draft，其餘 2 篇 planned。定稿沒有自動轉 ready、沒有設定發布日期或啟用排程；本系列也沒有開始連載授權。
+- 下一篇：第 11 篇〈ChatGPT 負責討論架構、Codex 負責實作，這套分工怎麼形成？〉（候選標題）。
 - 正式公開：本次只存稿與交接，沒有提供本系列的公開驗收證據。
 - 本次基底：`60bc5ebe65ffc678a145bc2464dc213610c77430`。
 - 提交分支：`editorial/blog-system-01-final-20261026`。
@@ -230,3 +230,17 @@
 ## 第 10 篇啟動
 
 先讀最新系列企劃、本交接與第 09 篇定稿，必要時回查第 05 篇的資料責任總覽；按需查 `docs/article-discovery-runbook.md`、`docs/decisions/ADR-001-cloudflare-semantic-search.md`、搜尋相關 OpenSpec、Git 與實際驗收紀錄。先整理文章數量增加後的搜尋需求、關鍵字與語意搜尋的真實選擇、公開索引同步及額度不足時的降級；區分已部署、已測試與仍未知的效果。現有功能是檢索，不能寫成已完成 RAG 生成式問答。先討論，不直接寫稿。
+
+## 第 10 篇｜讓讀者用自己的話，找到想看的文章
+
+- **狀態**：作者於 2026-12-10 確認不改、直接定稿；保留最後版本，不採納定稿前審稿的三項建議。正文及 manifest 維持 draft，不設定發布日期或授權連載。
+- **正文**：`src/content/posts/blog-system/blog-system-article-discovery.md`；沿用原 planned slug。正文提交 `74754661c5e0f0fefad3f0d6b907fd1cdeaacdcf`。
+- **核心**：讓讀者以自然語言或相對模糊的關鍵字找文章；從搜尋體驗延伸到公開索引維護、免費額度與降級。
+- **作者確認**：曾在 Joplin 使用 Jarvis 搭配 BGE-M3 自動列出相關筆記，效果足夠符合需求；一開始就想加入語意搜尋，非關鍵字搜尋失敗後才新增。希望免費且直接整合網站，與 Codex 討論得知 Cloudflare 可提供模型服務；每日預算、容量與額度保護由 Codex 提出。
+- **實作證據**：`docs/article-discovery-runbook.md`、`docs/decisions/ADR-001-cloudflare-semantic-search.md`、`openspec/changes/build-article-discovery-knowledge/`、`openspec/changes/fix-discovery-corpus-identity/`。已有歷史正式部署與部分驗收；長期搜尋品質、自然新增文章同步及最新正式狀態仍需查證。未變動內容可重用向量，並非每次索引更新都需推論；作者選擇保留原稿措辭。搜尋為檢索，非生成式 RAG 問答。
+- **篇界**：第 05 篇談整體資料責任，第 09 篇談發布證據；本篇聚焦搜尋。第 11 篇集中談 ChatGPT／Codex 分工，不重述搜尋技術。
+- **進度**：四章 12 篇不變；currentPost 指向第 10 篇，nextPost 指向第 11 篇。提交分支 `editorial/blog-system-10-final-20261210`；PR、CI、合併與公開狀態以最新證據為準。
+
+## 第 11 篇啟動
+
+先讀最新企劃、交接、第 10 篇定稿及必要的第 02 篇；核對 ChatGPT 建立架構骨架、Git 文件交接、Codex 實作、OpenSpec／Spectra、測試與 review 的真實 Git 紀錄，以及系列開始寫作後的相關 commit。聚焦分工如何形成、額度與工程成本取捨；沒有量測不得宣稱節省比例。第 12 篇保留整體系統理解與能力界線。先討論核心與真實素材，不直接寫初稿。
