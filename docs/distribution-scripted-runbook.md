@@ -4,17 +4,17 @@
 
 原站文章通知分列「原定發布時間（台北）」與「公開確認時間（台北）」，沿用分鐘精度。原定時間只取正式確認的原站排程；沒有確認排程時顯示「未提供」。公開確認時間取 Hermes 成功查驗該篇 canonical 頁面後的觀察時刻，且須位於同一次頁面查核期間；缺失或無效時顯示「未記錄」。這是確認公開的時間，不能推論精確的首次公開瞬間；RSS 日期、工作開始、Telegram 寄出或部署完成時間均不能代替。
 
-格式修正不改文章／RSS 日期、原工作排程、通知識別或歷史帳本，既有 sent／intent／unknown 通知不重送，也不回改舊訊息。正式受控 runtime 必須完成既有 successor 採用流程才會生效；本機通過與安裝證據分開記錄於[本次驗證](../openspec/changes/archive/2026-10-26-clarify-original-site-publication-times/verification.md)。Substack 成功通知仍維持原三行格式。
+格式修正不改文章／RSS 日期、原工作排程、通知識別或歷史帳本，既有 sent／intent／unknown 通知不重送，也不回改舊訊息。正式受控 runtime 必須完成既有 successor 採用流程才會生效；本機通過與安裝證據分開記錄於[本次驗證](archive/2026-10-26-clarify-original-site-publication-times/verification.md)。Substack 成功通知仍維持原三行格式。
 
 ## 現行政策與已確認範圍（2026／10／19）
 
 現行政策為 `scheduled-source-first-delivery-v1`，內容來源是 gcake119/gcake-dev main 已儲存、符合資格且釘選 revision 的完整 Git Markdown；Pages 不必先公開。原站預設週一、週四台北時間 07：00，仍須逐篇確認固定時段，佇列估算不能代替排程授權。舊 `pages-first-no-newsletter` 核准仍要求 Pages 完整公開驗證，不能授權新政策首次寄送。
 
-已授權試行僅含 `ithome-2026-publishing-in-production`、原 ID `221098688`、2026／10／22 07：00 台北時間，首次電子郵件／App inbox 開啟；另兩篇 `221099415`、`221099763` 保留草稿。Substack 可在 Pages 失敗時獨立公開與首次寄送。3.1 的真實保存／Scheduled-list 讀回／解除／同 ID 重排已完成；5.3 仍待實際 provider 發布、其後普通背景輪次及獨立寄送證據，個別訂閱者實收無證據時仍為 unknown。詳見 [試行紀錄](../openspec/changes/schedule-substack-drafts-ahead/pilot-20261019.md)。
+已授權試行僅含 `ithome-2026-publishing-in-production`、原 ID `221098688`、2026／10／22 07：00 台北時間，首次電子郵件／App inbox 開啟；另兩篇 `221099415`、`221099763` 保留草稿。Substack 可在 Pages 失敗時獨立公開與首次寄送。3.1 的真實保存／Scheduled-list 讀回／解除／同 ID 重排已完成；5.3 仍待實際 provider 發布、其後普通背景輪次及獨立寄送證據，個別訂閱者實收無證據時仍為 unknown。詳見 [試行紀錄](changes/schedule-substack-drafts-ahead/pilot-20261019.md)。
 
-2026／10／20 到期前唯讀核對：原 ID `221098688` 仍為 10／22 07：00 台北時間排程，所有人、email／App 的既有承諾保留；Substack 畫面確認電子郵件，App 個別欄位由正式 D1 核對。這只是已安排寄送，平台寄送結果與真人實收均未知。任務 5.3 保持未完成；完整分層證據、缺口及待執行的發布後驗收步驟見 [唯讀核對紀錄](../openspec/changes/schedule-substack-drafts-ahead/schedule-readonly-221098688-20261020.md)。本次不重做排程／解除／重排，也不新增寄送或部署。
+2026／10／20 到期前唯讀核對：原 ID `221098688` 仍為 10／22 07：00 台北時間排程，所有人、email／App 的既有承諾保留；Substack 畫面確認電子郵件，App 個別欄位由正式 D1 核對。這只是已安排寄送，平台寄送結果與真人實收均未知。任務 5.3 保持未完成；完整分層證據、缺口及待執行的發布後驗收步驟見 [唯讀核對紀錄](changes/schedule-substack-drafts-ahead/schedule-readonly-221098688-20261020.md)。本次不重做排程／解除／重排，也不新增寄送或部署。
 
-正式背景觀察為 anonymous-only，`observeEnabled=true`、`writeEnabled=false`；只讀 Git、D1 與匿名公開頁，不讀私人草稿、不操作 Chrome。通知修正已部署，詳見 [部署證據](../openspec/changes/schedule-substack-drafts-ahead/notification-false-positives-deployment.md)。草稿全文寫入已有另行授權的本機 Computer Use 實作，見 [草稿同步與前端 API](substack-draft-sync-api.md)；後續已另行授權完成既有 ID 的 Chrome 持續草稿同步與自然盤點，證據見文末「已核准的一般草稿持續同步補充」及其連結。匿名 observer 與草稿 worker 的權限分開；HTTP API 部署另行追蹤，本輪 Git 整理不重新驗收、啟用或部署。此政策文件不會自行啟用寫入。以下前景命令須逐次符合授權，不是可直接執行的 rollout 清單。
+正式背景觀察為 anonymous-only，`observeEnabled=true`、`writeEnabled=false`；只讀 Git、D1 與匿名公開頁，不讀私人草稿、不操作 Chrome。通知修正已部署，詳見 [部署證據](changes/schedule-substack-drafts-ahead/notification-false-positives-deployment.md)。草稿全文寫入已有另行授權的本機 Computer Use 實作，見 [草稿同步與前端 API](substack-draft-sync-api.md)；後續已另行授權完成既有 ID 的 Chrome 持續草稿同步與自然盤點，證據見文末「已核准的一般草稿持續同步補充」及其連結。匿名 observer 與草稿 worker 的權限分開；HTTP API 部署另行追蹤，本輪 Git 整理不重新驗收、啟用或部署。此政策文件不會自行啟用寫入。以下前景命令須逐次符合授權，不是可直接執行的 rollout 清單。
 
 使用已核准並釘選的 runtime 與 Git 外私人政策；unattended.targets 必須只有 substack。啟動入口仍為 scripts/publishing/sync-distribution.ts，參數保留 --config、--pin、--acceptance、--out、--lock；預設僅產生計畫，既有授權執行才加 --execute。憑證只以既有 env-file 載入，不讀回、列印或複製。
 
@@ -73,7 +73,7 @@ pnpm distribution:run prepare-draft article-slug substack --source-root /absolut
 
 排程前先用既有原站固定時段 preview／confirm 功能確認時段。新命令直接讀 D1 `release_queue_runtime` 已確認 overrides 與版本，沒有任意指定時間的 CLI 捷徑。預估、暫停、已過期、時區不符或超過三個曆月的時間不能排程。2026／10／22 07：00 台北時間對應 `2026-10-21T23:00:00Z`。
 
-審閱文件內 `approvalTemplate` 的 digest 綁定操作、政策、固定身分、已知 remote ID、來源 commit／revision、slug、佇列 reservation／version、時間、訂閱者 audience 與雙通道設定。前景核准精確範圍後，將獨立核准文件的 approved 設為 true；正式開關仍須另行啟用。執行使用相同參數再加：
+審閱文件中 `approvalTemplate` 的摘要（`digest`）綁定操作、政策、`scheduleId`、`slug`、時區、寄送對象與雙通道設定，並納入請求中已有的遠端文章 ID、舊 `slug` 及原稿來源（含 `sourceCommit`、`sourceRevision`）。只有請求含 `slot` 時，摘要才綁定時段識別碼（`reservationId`）、佇列版本（`queueVersion`）與排定時間。`cancel-schedule` 不載入原稿，即使先讀取時段，也會在產生摘要前移除 `slot`。取消前請按原刊與原文章 ID 另查原排定時段及有無後續核准，解除後重新核對同一 ID 的草稿與排程清單，確認舊安排已解除。前景核准確切範圍後，才將獨立核准文件的 `approved` 設為 `true`。正式開關仍須另行啟用。執行時沿用相同參數並加上下列選項。
 
 ```sh
 --execute --receipt /absolute/private-review.json --approval /absolute/private-approval.json
@@ -99,7 +99,7 @@ pnpm distribution:run prepare-draft article-slug substack --source-root /absolut
 
 ### 2026／10／19 真實 UI 契約補充
 
-早期前景驗收使用專用未發布草稿 ID `221081849`，不屬正式發文佇列；當時只完成保存／重載、slug 與排程預覽，Scheduled 清單為空，原證據仍見 [UI 契約歷史](../openspec/changes/schedule-substack-drafts-ahead/ui-qualification.md)。後續正式授權以 ID `221098688` 完成保存／讀回／解除／同 ID 重排，見開頭試行紀錄；不改寫舊預覽為已排程，也不把它當成 5.3 通過。
+早期前景驗收使用專用未發布草稿 ID `221081849`，不屬正式發文佇列；當時只完成保存／重載、slug 與排程預覽，Scheduled 清單為空，原證據仍見 [UI 契約歷史](changes/schedule-substack-drafts-ahead/ui-qualification.md)。後續正式授權以 ID `221098688` 完成保存／讀回／解除／同 ID 重排，見開頭試行紀錄；不改寫舊預覽為已排程，也不把它當成 5.3 通過。
 
 - 切換 email／App 後，排程核取方塊的可存取名稱會改變。以實際觀察的 `data-track-input="send_email"`、`data-testid="scheduled-at"` 及 `aria-checked` 核對，不使用動態整段標籤，也不讀取隱藏 native checkbox 的舊 checked 屬性。
 - datetime-local 的 `value` property、HTML value 屬性與最終動作相對時間必須一致；單次 fill 並不充分。UI 顯示 GMT+8，還須獨立確認主機為 Asia/Taipei。輸入 min／max 是預覽限制，仍需原站已確認時段與實際 Scheduled 保存讀回才能宣稱 armed。
@@ -107,10 +107,19 @@ pnpm distribution:run prepare-draft article-slug substack --source-root /absolut
 - 同一編輯器 session 取消後重開預覽可能保留記憶中的選項；離開並重新進入後，會回到「電子郵件和 Substack App」預設開啟。取消預覽不構成 provider 保存證據。每次最終操作前都要重新核對，不能沿用上一次預覽的勾選狀態。
 
 
+### Chrome 分頁管理
+
+為避免每輪新增分頁，草稿同步沿用以下規則。此節只管分頁，須先具備當次操作權限。
+
+- 本節取代舊操作紀錄中「一般 worker 僅操作自己的新 Chrome 分頁」的限制；僅調整分頁管理規則，不代表正式 runtime 已更新或重新驗收，也不新增草稿寫入、排程、發布或寄送授權。
+- 持續更新 Substack 草稿時，先盤點既有 Chrome 分頁，優先沿用同帳號、同刊物且可安全操作的 Substack 後台分頁；不得每輪無條件新增分頁。
+- 若確有需要新增分頁，記錄本次新增的分頁識別，於任務完成或失敗收尾時關閉本次新增且不需人工接手的分頁，避免累積。沿用使用者原本開啟的分頁時，完成後保留；不得關閉其他工作或來源不明的分頁。
+- 關閉前確認草稿已儲存；若尚有未儲存內容、操作結果未知或需要人工接手，保留必要分頁並明確回報原因。
+
 ### 已核准的一般草稿持續同步補充（2026／10／19）
 
-使用者已明確授權 Chrome 的既有 ID 持續草稿寫入，實際媒體 A 與 Git B 恢復均完成全文保存／離開／重載；新建仍停用。一般 worker 僅操作自己的新 Chrome 分頁，在原 timer／鎖／Hermes ledger 下執行，不擴大排程、公開或訂閱者寄送權限。匿名 observer 與此 authenticated draft executor 分開，舊 browser-free 要求仍適用於 observer。
+使用者已明確授權 Chrome 的既有 ID 持續草稿寫入，實際媒體 A 與 Git B 恢復均完成全文保存／離開／重載；新建仍停用。當時限定只操作工作者新開的 Chrome 分頁。現行分頁規則見上節，沿用原 timer、鎖與 Hermes ledger，不擴大排程、公開或訂閱者寄送權限。匿名 observer 與此 authenticated draft executor 分開，舊 browser-free 要求仍適用於 observer。
 
 圖片等價僅接受獨立未包超連結的 PNG，最多 8 張、每張 8 MiB；控制程式由 UI 實際指向的託管原圖獨立驗證 SHA256，順序、alt、正文連結、程式碼與其餘內容仍嚴格比對。帶圖片超連結的舊驗收失敗保留，不能用外框正規化掩蓋連結遺失。寫入前父程序重新驗證完整實際基準與權限，負向／缺失判決不得貼上。未知結果留 intent，先同 ID 唯讀對帳，不重貼。範圍、期限、pin、自然驗收及停用見持續驗收紀錄與 launchd runbook；本次沒有啟用任何 schedule write、發布或寄送。
 
-2026／10／20 原草稿清單修正：已發佈清單的實際 `/publish/posts/detail/ID` 與草稿 `/publish/post/ID` 都必須計入，不可由執行者自行採單一網址過濾或固定篇數。原始三清單由同一確定性驗證器在子程序及父控制器檢查，缺漏／身分衝突仍停止；唯讀導覽逾時保留原分頁觀察，不能提前關閉而失去查核機會，也不能重貼。原 ID 221099415 的全文重載與第 10 次自然輪次、正式後台查核均完成，見 [修正驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/read-repair-20261020.md)。沿用原內容與媒體比較標準，沒有新增內容寫入、排程／發布／訂閱者寄送或新建授權。
+2026／10／20 原草稿清單修正：已發佈清單的實際 `/publish/posts/detail/ID` 與草稿 `/publish/post/ID` 都必須計入，不可由執行者自行採單一網址過濾或固定篇數。原始三清單由同一確定性驗證器在子程序及父控制器檢查，缺漏／身分衝突仍停止；唯讀導覽逾時保留原分頁觀察，不能提前關閉而失去查核機會，也不能重貼。原 ID 221099415 的全文重載與第 10 次自然輪次、正式後台查核均完成，見 [修正驗收](archive/2026-10-20-automate-substack-draft-content-sync/read-repair-20261020.md)。沿用原內容與媒體比較標準，沒有新增內容寫入、排程／發布／訂閱者寄送或新建授權。

@@ -37,12 +37,16 @@ export function createProductionWorker(fetcher: typeof fetch = fetch) {
         if ((origin && origin !== 'https://gcake119.github.io') || request.method === 'OPTIONS' || request.method !== 'POST' || new URL(request.url).pathname !== '/v1/search')
             return unavailable();
         try {
-            const record = await env.DISCOVERY_DB.prepare("SELECT policy FROM discovery_policy WHERE id='active'").first<{policy: string}>();
+            const db = env.DISCOVERY_DB;
+            const readPolicy = () => db.prepare("SELECT policy FROM discovery_policy WHERE id='active'").first<{policy: string}>();
+            const record = await readPolicy();
             if (!record) return unavailable('policy', 'ineligible');
             const policy = await activateFreeWindow(env.DISCOVERY_DB, { ...JSON.parse(record.policy), throttleSecret: env.THROTTLE_SECRET }, Date.now());
             if (!eligible(policy, Date.now())) return unavailable('policy', 'ineligible');
             const ai = env.AI, vectors = env.VECTOR_INDEX;
-            return createWorker({policy, admission: new D1Admission(env.DISCOVERY_DB), manifest: deployedReader(fetcher), currentManifest: deployedManifest(fetcher),
+            // A manifest can be unchanged while its search index is being retired.
+            const policyCurrent = async () => (await readPolicy())?.policy === record.policy && eligible(policy, Date.now());
+            return createWorker({policy, policyCurrent, admission: new D1Admission(env.DISCOVERY_DB), manifest: deployedReader(fetcher), currentManifest: deployedManifest(fetcher),
                 embed: (text, signal) => bgeEmbedding(ai, text, policy, signal),
                 vectors: (vector, corpusId, filters, signal) => vectorRetrieval(vectors, vector, corpusId, filters, signal)
             }).fetch(request);

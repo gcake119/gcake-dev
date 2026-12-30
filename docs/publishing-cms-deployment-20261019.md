@@ -78,4 +78,4 @@ D1 唯讀查核回覆無待套 migration，本次沒有套用 migration、還原
 
 部署證據文件 commit `05314f9` 經 [PR #39](https://github.com/gcake119/gcake-dev/pull/39) 合併到 main `509d71b21e6261f5b674bdc77cb38deaf73d785d`。[PR CI](https://github.com/gcake119/gcake-dev/actions/runs/39273488924)、[Codex 審查](https://github.com/gcake119/gcake-dev/pull/39#issuecomment-6270242209) 與 [main CI](https://github.com/gcake119/gcake-dev/actions/runs/39276651575) 均已完成；CI 通過，Codex 無發現或未解決項目。合併僅包含五份正式部署／驗收文件，沒有 Substack 程式或工作區變更。
 
-使用者後續授權將 `simplify-admin-workflows` 歸檔，已由 Spectra 同步既有需求與 Gherkin 到主規格，完整結案紀錄見 [歸檔驗收紀錄](../openspec/changes/archive/2026-10-19-simplify-admin-workflows/verification.md)。本輪歸檔與獨立本機 commit 不推送、不再次部署，也不改變本文件記錄的正式部署版本或驗收範圍。
+使用者後續授權將 `simplify-admin-workflows` 歸檔，已由 Spectra 同步既有需求與 Gherkin 到主規格，完整結案紀錄見 [歸檔驗收紀錄](archive/2026-10-19-simplify-admin-workflows/verification.md)。本輪歸檔與獨立本機 commit 不推送、不再次部署，也不改變本文件記錄的正式部署版本或驗收範圍。

@@ -99,6 +99,33 @@ for(const state of ['scheduled','published','sending'] as const)test(state+' pro
 test('local schedule commitment is preserved without even authenticated reads',async()=>{const f=await fixture();try{await f.core.sync('trial');let s=(await f.repo.bySlug('trial'))!;s=await f.repo.save({...s,observedState:'scheduled',observedTime:'2026-10-21T23:00:00Z',delivery:'armed',emailEnabled:true,appInboxEnabled:true,armedRevision:'original'},s.version);const n=f.calls.length;f.setSource(source('b'));const r=await f.core.sync('trial');assert.equal(f.calls.length,n);assert.equal(r.observedTime,s.observedTime);assert.equal(r.armedRevision,'original');assert.equal(r.delivery,'armed');}finally{f.db.close();}});
 test('source removal, rename and another writer cannot create replacements',async()=>{const f=await fixture();try{await f.core.sync('trial');f.setSource(undefined);let r=await f.core.sync('trial');assert.equal(r.draftSync?.status,'foreground-required');f.setSource({...source(),slug:'renamed',article:{...source().article,slug:'renamed'}});await assert.rejects(f.core.sync('renamed'),/RENAME/);assert.equal(f.calls.filter(x=>x==='create').length,1);f.setSource(source());await f.runtime.acquire('trial','substack','other',now);await assert.rejects(f.core.sync('trial'),/LOCKED/);}finally{f.db.close();}});
 test('source B to C invalidates stale edit; post-save incomplete read retains uncertain intent',async()=>{const f=await fixture();try{await f.core.sync('trial');f.setSource(source('b'));f.setOnRead(()=>f.setSource(source('c')));let r=await f.core.sync('trial');assert.equal(r.draftSync?.code,'SUBSTACK_SOURCE_CHANGED');assert.equal(f.calls.includes('update'),false);f.setOnRead(()=>{});f.setSource(source('b'));f.setFail('update');r=await f.core.sync('trial');assert.ok(r.intent);}finally{f.db.close();}});
+for(const scenario of ['same title and body','same title only','different title'])test('draft identity: '+scenario,async()=>{
+ const f=await fixture();
+ try{
+  const content=expectedContent(source(scenario==='same title and body'?'a':'b'));
+  if(scenario==='same title only')content.title=source().article.title;
+  const prior:ScheduleObservation={id:'777',slug:'prior',state:'draft',saved:true,content,listEvidence:{draft:true,scheduled:false}};
+  f.setPost(structuredClone(prior));
+  const result=await f.core.sync('trial');
+  assert.equal(result.delivery,'not_armed');
+  if(scenario==='different title'){
+   assert.deepEqual(f.calls,['find','create','read']);
+   assert.equal(result.remoteId,'123');assert.equal(result.draftSync?.status,'verified');
+  }else{
+   assert.deepEqual(f.calls,['find']);assert.deepEqual(f.post,prior);
+   const saved=await f.repo.bySlug('trial');assert.ok(saved);
+   assert.equal(saved.remoteId,undefined);assert.equal(saved.intent,undefined);
+   assert.equal(saved.draftSync?.status,'foreground-required');
+   assert.equal(saved.draftSync?.code,'SUBSTACK_SOURCE_RENAME_MAPPING_REQUIRED');
+   f.setSource(source('c'));
+   const later=await f.core.sync('trial');
+   assert.deepEqual(f.calls,['find']);assert.deepEqual(f.post,prior);
+   assert.equal(later.draftSync?.status,'foreground-required');
+   assert.equal(later.remoteId,undefined);assert.equal(later.intent,undefined);
+   assert.equal(later.lastErrorCode,'SUBSTACK_SOURCE_RENAME_MAPPING_REQUIRED');
+  }
+ }finally{f.db.close();}
+});
 test('wrong occupied slug and partial discovery stop creation',async()=>{const f=await fixture();try{f.setPost({id:'777',slug:'trial',state:'draft',saved:true,content:expectedContent(source('b')),listEvidence:{draft:true,scheduled:false}});const r=await f.core.sync('trial');assert.equal(r.remoteId,'777');assert.equal(r.draftSync?.status,'conflict');assert.equal(f.calls.includes('create'),false);}finally{f.db.close();}});
 
 test('Computer Use port sends only draft actions and requires full reloaded evidence',async()=>{

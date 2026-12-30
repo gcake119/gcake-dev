@@ -18,7 +18,7 @@ import { contentStatusLabel, pagesPresentation, publicationStatusLabel, previewS
 import { deploymentPresentation } from './deployment';
 import { renderImmediatePreview, nextEditorView, editorViewLabel, type EditorView } from './editor-state';
 import { removedImageUrls, removedMediaRecords } from './media-cleanup';
-import { applyTaipeiSchedule, readScheduleFields, schedulePresentation } from './scheduling';
+import { applyTaipeiSchedule, readScheduleFields, readScheduleValue, schedulePresentation } from './scheduling';
 import {
   addSeriesSection,
   addSeriesPost,
@@ -152,10 +152,10 @@ const deploymentStatus = computed(() => deployment.value
   : undefined);
 const preview = computed(() => renderImmediatePreview(editorSource.value));
 const activeSchedule = computed(() => {
-  const fields = readScheduleFields(editorSource.value);
-  if (!fields) return undefined;
+  const value = readScheduleValue(editorSource.value);
+  if (!value) return undefined;
   try {
-    return schedulePresentation(`${fields.date}T${fields.time}:00+08:00`, deployment.value);
+    return schedulePresentation(value, deployment.value);
   } catch {
     return undefined;
   }

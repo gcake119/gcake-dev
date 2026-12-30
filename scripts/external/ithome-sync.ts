@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import matter from 'gray-matter';
+import { parse } from 'yaml';
 import { z } from 'zod';
 
 export const manifestSchema = z.object({
@@ -39,6 +40,42 @@ export async function resumeOrSync(previous: unknown, fetchText: (url: string) =
   return collectSnapshot(manifest, fetchText);
 }
 
+function checkWrittenDate(markdown: string, slug: string, scheduledDay?: string) {
+  // Keep the raw header on repeated reads. Bare YAML timestamps may already have rolled over.
+  const header = matter(markdown, {});
+  const value = header.data.publishDate instanceof Date
+    ? parse(header.matter, {
+        merge: true,
+        // Preserve explicitly tagged !!timestamp values as well as ordinary dates.
+        customTags: [{ tag: 'tag:yaml.org,2002:timestamp', resolve: (value: string) => value }],
+      }).publishDate
+    : header.data.publishDate;
+  if (scheduledDay) {
+    // The published source requires a top-level, day-only scalar, optionally quoted.
+    const raw = /^publishDate:[ \t]*(.*)$/m.exec(header.matter)?.[1].trim();
+    if (value !== scheduledDay || ![scheduledDay, `"${scheduledDay}"`, `'${scheduledDay}'`].includes(raw ?? '')) {
+      throw new Error(`Invalid publication date: ${slug} (expected ${scheduledDay}, owner review required)`);
+    }
+    return;
+  }
+  if (typeof value !== 'string') return;
+
+  // Compare the written calendar day without applying the timestamp's UTC offset.
+  const text = value.trim().replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+/i, '');
+  const iso = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?!\d)/.exec(text);
+  if (iso) {
+    const [, year, month, day] = iso;
+    const calendar = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+    if (new Date(calendar).getUTCDate() === Number(day)) return;
+  } else {
+    const monthFirst = /^(?:\d{1,2}|[a-z]+)[-./ ]+(\d{1,2}),?[-./ ]+\d{4}(?!\d)/i;
+    const dayFirst = /^(\d{1,2})[-./ ]+[a-z]+[-./ ]+\d{4}(?!\d)/i;
+    const date = monthFirst.exec(text) ?? dayFirst.exec(text);
+    if (!date || new Date(`${date[0]} UTC`).getUTCDate() === Number(date[1])) return;
+  }
+  throw new Error(`Invalid publication date: ${slug}`);
+}
+
 /** Current delivery contract: an independent completed manifest is the trust anchor. */
 export async function restoreCompletedSnapshot(previous: unknown, pinned: unknown) {
   const expected = manifestSchema.parse(pinned);
@@ -52,5 +89,12 @@ export async function restoreCompletedSnapshot(previous: unknown, pinned: unknow
     const post = candidate.posts.find(p => p.day === entry.day && p.slug === entry.slug);
     if (post?.sha256 !== entry.sha256) throw new Error(`Completed hash mismatch: ${entry.slug}`);
   }
-  return resumeOrSync(previous, async () => { throw new Error('RETIRED_SOURCE_FORBIDDEN'); });
+  const restored = await resumeOrSync(previous, async () => { throw new Error('RETIRED_SOURCE_FORBIDDEN'); });
+  // Only this revision has a confirmed 30-day schedule in ithome.config.json.
+  const scheduled = expected.revision === 'bad9d573e90b068abbd87e63e58969694dee2053';
+  for (const post of restored.posts) {
+    const day = scheduled ? new Date(Date.UTC(2026, 8, 9 + post.day - 1)).toISOString().slice(0, 10) : undefined;
+    checkWrittenDate(post.markdown, post.slug, day);
+  }
+  return restored;
 }

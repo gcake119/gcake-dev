@@ -75,6 +75,11 @@ export class DraftSyncCoordinator {
     if(matches.length>1)throw Error('SUBSTACK_DUPLICATE_REMOTE');
     if(matches.length){await save({remoteId:matches[0].id});observed=matches[0];}
     else{
+     // A matching title is a reason to check identity, never proof of identity.
+     if(found.items.some(e=>e.content.title===source.article.title)){
+      state={...state,lastErrorCode:'SUBSTACK_SOURCE_RENAME_MAPPING_REQUIRED'};
+      return await evidence('foreground-required',state.lastErrorCode);
+     }
      await this.latest(source);await this.authority();
      await save({intent:{id:randomUUID(),policyVersion:SCHEDULE_POLICY,action:'create',sourceRevision:source.sourceRevision,expectedDigest:expected,createdAt:this.context.now()}});
      const id=await this.provider.create(source);if(!/^\d+$/.test(id))throw Error('SUBSTACK_REMOTE_IDENTITY_MISMATCH');

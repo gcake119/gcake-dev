@@ -53,4 +53,4 @@
 
 本文件為 2026／10／26 的審閱快照。完整 Spectra 提案 archive-hermes-retired-versions 已暫存，含 proposal、design、Gherkin 規格與七項尚未實作的任務；validate 與 analyze 通過，零 findings。後續可用 spectra-apply 指定該 change 恢復規劃脈絡，但正式封存仍須明確執行授權。
 
-後續狀態：使用者已明確授權實作與執行，三項套件封存與時間修正正式採用均完成。現況、回執與永久還原入口見 openspec/changes/archive/2026-10-26-archive-hermes-retired-versions/verification.md 及 openspec/changes/archive/2026-10-26-clarify-original-site-publication-times/verification.md；上文保留為原規劃快照，舊暫存準備入口已清理。
+後續狀態：使用者已明確授權實作與執行，三項套件封存與時間修正正式採用均完成。現況、回執與永久還原入口見 [舊套件封存驗證](archive/2026-10-26-archive-hermes-retired-versions/verification.md) 及 [原站時間修正驗證](archive/2026-10-26-clarify-original-site-publication-times/verification.md)；上文保留為原規劃快照，舊暫存準備入口已清理。

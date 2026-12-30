@@ -51,10 +51,16 @@ test('Foreground index preparation can use a longer bounded static download than
  const loaded=await deployedReader(slow,30000)(new AbortController().signal);assert.equal(loaded.corpusId,c.corpusId);assert.deepEqual(h.calls(),[0,0]);
 });
 
-test('Verified Workers Free renewal creates each UTC allocation once and never replenishes spent credit',async()=>{
- const {DatabaseSync}=await import('node:sqlite');const {readFile}=await import('node:fs/promises');const {activateFreeWindow}=await import('../../apps/search-worker/src/runtime');
+async function admissionFixture() {
+ const {DatabaseSync}=await import('node:sqlite');const {readFile}=await import('node:fs/promises');
  const db=new DatabaseSync(':memory:');db.exec(await readFile(new URL('../../apps/search-worker/migrations/0001_admission.sql',import.meta.url),'utf8'));
  const database={prepare(sql:string){const statement=db.prepare(sql);let values:(string|number)[]=[];const bound={bind(...next:(string|number)[]){values=next;return bound;},async first<T>(){return (statement.get(...values)??null) as T|null;},async run(){return statement.run(...values);}};return bound;}};
+ return {db, database};
+}
+
+test('Verified Workers Free renewal creates each UTC allocation once and never replenishes spent credit',async()=>{
+ const {activateFreeWindow}=await import('../../apps/search-worker/src/runtime');
+ const {db,database}=await admissionFixture();
  try{
  const now=Date.now(),day=new Date(now).toISOString().slice(0,10);const p={...policy,throttleSecret:'fixture-only',billing:{...policy.billing,windowId:'previous-day',renewal:'verified-workers-free-utc' as const}};
  const [a,b]=await Promise.all([activateFreeWindow(database,p,now),activateFreeWindow(database,p,now)]);assert.equal(a.billing.windowId,day);assert.equal(b.billing.windowId,day);assert.equal(db.prepare('SELECT count(*) n FROM discovery_windows').get()!.n,1);
@@ -62,6 +68,55 @@ test('Verified Workers Free renewal creates each UTC allocation once and never r
  const old=await activateFreeWindow(database,{...p,billing:{...p.billing,renewal:undefined}},now);assert.equal(old.billing.windowId,'previous-day');
  await activateFreeWindow(database,{...p,billing:{...p.billing,validUntil:'2000-01-01'}},now+86400000);assert.equal(db.prepare('SELECT count(*) n FROM discovery_windows').get()!.n,1);
  }finally{db.close();}
+});
+
+test('Taipei midnight and retries do not refill an exhausted search window', async t => {
+ const {db, database} = await admissionFixture();
+ try {
+  db.exec(await (await import('node:fs/promises')).readFile(new URL('../../apps/search-worker/migrations/0002_policy.sql', import.meta.url), 'utf8'));
+  const h = await fixture();
+  const env = {...h.env, DISCOVERY_DB: database};
+  const billing = {...policy.billing, windowId: '2026-10-21', validUntil: '2026-10-23T00:00:00Z',
+                   renewal: 'verified-workers-free-utc' as const};
+  const setPolicy = (details: SearchPolicy['billing']) =>
+   db.prepare("INSERT OR REPLACE INTO discovery_policy VALUES ('active', ?)").run(JSON.stringify({...policy, billing: details}));
+  let now = Date.parse('2026-10-21T23:59:59+08:00');
+  t.mock.method(Date, 'now', () => now);
+  const remaining = (day: string) => db.prepare('SELECT requests FROM discovery_windows WHERE window=?').get(day)?.requests;
+  const query = async (expected: number) => {
+   const response = await h.worker.fetch(makeRequest(), env);
+   assert.equal(response.status, expected);
+   if (expected !== 200) assert.equal((await response.json()).fallback, 'keyword');
+  };
+  setPolicy(billing);
+  await query(200);
+  db.prepare('UPDATE discovery_windows SET requests=0 WHERE window=?').run(billing.windowId);
+  for (const time of ['2026-10-22T00:00:00+08:00', '2026-10-21T23:59:59Z']) {
+   now = Date.parse(time);
+   setPolicy(billing);
+   await query(429);
+   assert.equal(remaining(billing.windowId), 0);
+   assert.equal(remaining('2026-10-22'), undefined);
+   setPolicy({...billing, renewal: undefined, providerResetVerified: false});
+   await query(503);
+   assert.equal(remaining(billing.windowId), 0);
+   assert.equal(remaining('2026-10-22'), undefined);
+   assert.deepEqual(h.calls(), [1, 1]);
+  }
+  now = Date.parse('2026-10-22T00:00:00Z');
+  for (const change of [{renewal: undefined}, {validUntil: new Date(now).toISOString()}, {noChargeBoundary: false}]) {
+   setPolicy({...billing, ...change});
+   await query(503);
+   assert.equal(remaining('2026-10-22'), undefined);
+  }
+  assert.deepEqual(h.calls(), [1, 1]);
+  setPolicy(billing);
+  await query(200);
+  await query(200);
+  assert.equal(remaining('2026-10-22'), policy.limits.requests - 2);
+  assert.equal(remaining(billing.windowId), 0);
+  assert.deepEqual(h.calls(), [3, 3]);
+ } finally { db.close(); }
 });
 
 test('Runtime configuration and policy failures identify stage without credentials or reader data',async()=>{
@@ -131,4 +186,106 @@ test('Equal content identity does not bypass changed provenance asset descriptor
  const {createProductionWorker}=await import('../../apps/search-worker/src/runtime');
  const r=await createProductionWorker(changed).fetch(makeRequest(),h.env);
  assert.equal(r.status,409);assert.equal((await r.json()).fallback,'keyword');assert.equal(manifests,2);
+});
+
+for (const [event, status, ai, vectors] of [
+ ['healthy',200,1,1], ['quota',429,0,0],
+ ['first',503,0,0], ['embedding',503,1,0], ['vector',503,1,1], ['final',503,1,1],
+ ['lost-first',503,0,0], ['lost-embedding',503,1,0], ['lost-final',503,1,1],
+ ['changed',503,1,0], ['conflict',409,1,1], ['deadline',503,1,0],
+] as const) test('In-flight availability: '+event, async t => {
+ const {db,database}=await admissionFixture();
+ try {
+  const h=await fixture();
+  const {createProductionWorker}=await import('../../apps/search-worker/src/runtime');
+  const {search}=await import('../../src/lib/discovery/search');
+  const query='如何減少每天重複操作';
+  const keyword=search(c,query);
+  assert.equal(keyword.results[0].articleId,'local:automation');
+  db.exec(await (await import('node:fs/promises')).readFile(new URL('../../apps/search-worker/migrations/0002_policy.sql',import.meta.url),'utf8'));
+  const store=(p:SearchPolicy)=>db.prepare("INSERT OR REPLACE INTO discovery_policy VALUES ('active', ?)").run(JSON.stringify(p));
+  store(policy);
+  const l=policy.limits;
+  db.prepare('INSERT INTO discovery_windows VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(policy.billing.windowId,Date.parse(policy.billing.validUntil),l.requests,l.tokens,l.units,l.vectorQueries,l.worker,event==='quota'?6:7,l.storage);
+  const window=()=>db.prepare('SELECT * FROM discovery_windows').get()!;
+  const before=window();
+  const holds=()=>db.prepare('SELECT * FROM discovery_reservations').all();
+  let atCall:ReturnType<typeof holds>|undefined;
+  let lost=false,reads=0,manifests=0;
+  const hit=(stage:string)=>{
+   if(event==='lost-'+stage)lost=true;
+   if(event===stage||event==='conflict'&&stage==='final')store({...policy,enabled:false});
+   if(event==='changed'&&stage==='embedding')store({...policy,billing:{...policy.billing,id:'different'}});
+  };
+  if(event==='deadline')t.mock.timers.enable({apis:['setTimeout']});
+  const binding={prepare(q:string){
+   const st=database.prepare(q);
+   if(q.includes('FROM discovery_policy')){
+    const first=st.first;
+    st.first=async <T>()=>{
+     reads++;
+     if(lost)throw Error('policy unavailable');
+     if(event==='deadline'&&reads===3)t.mock.timers.tick(20000);
+     return first<T>();
+    };
+   }
+   return st;
+  }};
+  const urls:string[]=[];
+  const fetcher:typeof fetch=async(input,init)=>{
+   const url=String(input);
+   urls.push(url);
+   const response=await h.fetcher(input,init);
+   if(url.endsWith('discovery-manifest.json')){
+    hit(++manifests===1?'first':'final');
+    if(event==='conflict'&&manifests===2){
+     const m=await response.json();m.assets.index.digest='f'.repeat(64);
+     return Response.json(m);
+    }
+   }
+   return response;
+  };
+  const env={...h.env,DISCOVERY_DB:binding,
+   AI:{async run(...args:Parameters<typeof h.env.AI.run>){
+    atCall=holds();hit('embedding');return h.env.AI.run(...args);
+   }},
+   VECTOR_INDEX:{async query(...args:Parameters<typeof h.env.VECTOR_INDEX.query>){
+    hit('vector');return h.env.VECTOR_INDEX.query(...args);
+   }}
+  };
+  const res=await createProductionWorker(fetcher).fetch(makeRequest(),env);
+  const body=await res.json();
+  await new Promise(resolve=>setImmediate(resolve));
+  const reserved=holds(),left=window();
+  console.log(JSON.stringify({event,status:res.status,stage:body.diagnostic?.stage,reason:body.diagnostic?.reason,
+   mode:body.mode,fallback:body.fallback,calls:h.calls(),reads,manifests,held:reserved[0]?.admission,remaining:left.admission}));
+  assert.equal(res.status,status);
+  assert.deepEqual(h.calls(),[ai,vectors]);
+  assert.equal(res.headers.get('Access-Control-Allow-Origin'),'https://gcake119.github.io');
+  assert.ok(urls.length>=3&&urls.every(url=>url.startsWith('https://gcake119.github.io/gcake-dev/')));
+  assert.equal(manifests,vectors===1?2:1);
+  assert.deepEqual(search(c,query),keyword);
+  if(status===200){
+   assert.equal(body.mode,'hybrid');assert.equal(body.results[0].articleId,keyword.results[0].articleId);
+  }else{
+   assert.equal(body.fallback,'keyword');assert.equal(body.mode,undefined);assert.equal(body.results,undefined);
+  }
+  if(status===503)assert.equal(body.diagnostic.stage,'policy');
+  if(event==='deadline')assert.equal(body.diagnostic.reason,'timeout');
+  if(event==='conflict')assert.equal(body.code,'CORPUS_MISMATCH');
+  if(event==='quota'){
+   assert.equal(body.code,'QUOTA_EXCEEDED');assert.deepEqual(left,before);assert.deepEqual(reserved,[]);return;
+  }
+  assert.equal(reserved.length,1);
+  if(ai)assert.deepEqual(reserved,atCall);
+  const tokens=new TextEncoder().encode(query).length;
+  const cost={requests:1,tokens,units:Math.ceil(tokens*policy.billing.rate*1e6)/1e6,vectorQueries:1,worker:1,storage:0,admission:7};
+  for(const [name,amount] of Object.entries(cost)){
+   assert.equal(reserved[0][name],amount);
+   assert.equal(left[name],Number(before[name])-amount);
+  }
+  assert.equal(db.prepare('SELECT count FROM discovery_clients').get()?.count,1);
+  assert.ok(reads<=4);
+ }finally{db.close();}
 });

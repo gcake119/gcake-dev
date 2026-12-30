@@ -1,10 +1,12 @@
 # Codex handoff — Publishing CMS long-term release queue
 
+> 這份文件保留 2026 年 10 月的分支、時段與驗收紀錄。接手時以[現行發布手冊](distribution-scripted-runbook.md)及[雙站移交條件](personal-site-handoff.md)核對。舊時段不作為現在的排程授權。
+
 ## Latest implementation handoff — 2026-10-11
 
-成果工作目錄：`/Users/caiyijun/project/gcake-dev-release`，分支 `feat/publishing-cms-release-design`，基底 `dd1b9de`。本次交付依功能拆為 atomic commits；主 checkout 的既有 dirty main 未改動。下方 original baseline 是接手前快照，當時的 UNVERIFIED／缺少功能敘述不是現在的狀態。
+歷史工作副本由管理者保管。核對受驗提交與當次差異後再引用。
 
-Spectra change `openspec/changes/integrate-durable-release-queue` 已完成持久化 D1 佇列、Git 歷史首次定稿時間、唯一時段與 fenced lease、停用的原子 Git 發布、公開頁／RSS 分別驗證、CMS owner／CSRF 操作、受 gate 保護的 Actions 排程及可安裝的 Hermes poller。最新合併前修正後 225 Node／4 Python tests、check（144 files 無 errors／warnings／hints）、build:all 與本機 release:dry-run 通過。AI review 的預覽競態與 scope 暫停問題已以 RED→GREEN 修正並複查關閉；停用說明已釐清 Worker 才是寫入 gate。完整測試／build／模擬及 AI review 以 `docs/publishing-cms-release-verification.md` 為證據，部署與啟用步驟見 `docs/publishing-cms-release-operations.md`。
+[持久化發布佇列的原始工作清單](changes/integrate-durable-release-queue/tasks.md)記錄當時已完成的持久化 D1 佇列、Git 歷史首次定稿時間、唯一時段與 fenced lease、停用的原子 Git 發布、公開頁／RSS 分別驗證、CMS owner／CSRF 操作、受 gate 保護的 Actions 排程及可安裝的 Hermes poller。最新合併前修正後 225 Node／4 Python tests、check（144 files 無 errors／warnings／hints）、build:all 與本機 release:dry-run 通過。AI review 的預覽競態與 scope 暫停問題已以 RED→GREEN 修正並複查關閉；停用說明已釐清 Worker 才是寫入 gate。完整測試／build／模擬及 AI review 以 `docs/publishing-cms-release-verification.md` 為證據，部署與啟用步驟見 `docs/publishing-cms-release-operations.md`。
 
 ### PR #9 合併前修正 — 最新政策
 
@@ -29,7 +31,7 @@ Spectra change `openspec/changes/integrate-durable-release-queue` 已完成持�
 
 固定／取消是代理 Computer Use 驗證通過，不能記成使用者親自操作通過。QA host 使用 loopback、記憶體 SQLite 與 Git snapshot；儲存不提交 Git，重啟清空。本機模擬通知使用 stub，不代表 Hermes／Telegram 真實收件。
 
-截圖位於 `/Users/caiyijun/.codex/visualizations/2026/10/11/01a12b25-7297-7012-8e8d-f5c39a392ef8/`：`cms-hierarchy-mobile.jpg`、`cms-fixed-slot-acceptance.jpg`、`cms-fixed-confirmed.jpg`、`cms-fixed-cancelled.jpg`、`cms-final-review-acceptance.jpg`（最終修正後重跑）。本機管理介面 `http://127.0.0.1:4319/`，啟動命令 `node --import tsx scripts/qa/release-admin-host.ts --demo`。
+截圖及原始操作紀錄留在原工作區，須向管理者核對同版資料。
 
 ### 保護與後續權限
 
@@ -48,7 +50,7 @@ Read in this order:
 2. `docs/publishing-cms-release-queue-spec.md`
 3. `src/lib/publishing/release-queue.ts` and tests
 4. `docs/publishing-cms-architecture.md`, `docs/publishing-cms-implementation-design.md`
-5. `openspec/specs/series-scheduling/spec.md`, `openspec/specs/publishing-operations/spec.md`
+5. [系列排程](specs/series-scheduling/spec.md)、[發布操作](specs/publishing-operations/spec.md)
 6. `apps/admin/src/App.vue`, `apps/admin/src/scheduling.ts`, `apps/admin-worker/src/*`, `src/lib/content/publication.ts`
 7. `src/content/series/ithome-2026-extensions.yaml`, `.github/workflows/deploy-pages.yml`
 

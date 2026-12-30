@@ -15,18 +15,27 @@ function parsePublicationInstant(source: string): Date {
   return instant;
 }
 
+function taipeiMinute(instant: Date): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(instant).replace(' ', 'T');
+}
+
 export function serializeTaipeiSchedule(date: string, time: string): string {
   const value = `${date}T${time}:00+08:00`;
   const instant = parsePublicationInstant(value);
-  const local = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(instant).replace(' ', 'T');
+  const local = taipeiMinute(instant);
   if (local !== `${date}T${time}`) throw new Error('INVALID_PUBLICATION_TIME');
   return value;
 }
 
 export function applyTaipeiSchedule(source: string, date: string, time: string): string {
-  const value = serializeTaipeiSchedule(date, time);
+  let value = serializeTaipeiSchedule(date, time);
+  const original = readScheduleValue(source);
+  // The editor has minute precision. Reapplying unchanged fields must not truncate seconds.
+  if (original && OFFSET_DATE_TIME.test(original) && taipeiMinute(parsePublicationInstant(original)) === date + 'T' + time) {
+    value = value.slice(0, 16) + original.slice(16).replace(/(Z|[+-]\d{2}:\d{2})$/, '+08:00');
+  }
   const match = source.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
   if (!match) throw new Error('INVALID_FRONTMATTER');
   const frontmatter = match[1]!;
@@ -36,10 +45,26 @@ export function applyTaipeiSchedule(source: string, date: string, time: string):
   return source.replace(match[0], `---\n${next}\n---\n`);
 }
 
-export function readScheduleFields(source: string): { date: string; time: string } | undefined {
-  const value = source.match(/^publishedAt:\s*["']?([^\s"']+)["']?\s*$/m)?.[1];
+export function readScheduleValue(source: string): string | undefined {
+  const header = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
+  const value = header?.match(/^publishedAt:[ \t]*(["']?)([^\s"']+)\1[ \t]*$/m)?.[2];
   if (!value) return undefined;
-  return { date: value.slice(0, 10), time: value.length > 10 ? value.slice(11, 16) : '00:00' };
+  try {
+    parsePublicationInstant(value);
+    // Check the source calendar date before an offset can move it to another day.
+    const day = value.slice(0, 10);
+    if (new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) !== day) return undefined;
+    return value;
+  } catch {
+    return undefined;
+  }
+}
+
+export function readScheduleFields(source: string): { date: string; time: string } | undefined {
+  const value = readScheduleValue(source);
+  if (!value) return undefined;
+  const local = taipeiMinute(parsePublicationInstant(value));
+  return { date: local.slice(0, 10), time: local.slice(11) };
 }
 
 export type ScheduleState = 'scheduled' | 'due-awaiting-build' | 'deployed-visible';

@@ -30,7 +30,7 @@
 
 ## 持續更新索引的後續授權（歷史，已由雲端排程取代）
 
-使用者另明確要求「持續更新雲端索引」。採本對話每小時一次的 Codex 持續任務，允許依既有流程更新已公開文章的搜尋索引及相容 corpus 提升；此為第５點「不新增排程」的限縮例外，僅限索引維護，不含發文或訂閱者通知。沒有新版本時只讀取與比對，不呼叫模型、不寫入索引。詳細流程見 [持續索引操作紀錄](../../openspec/changes/build-article-discovery-knowledge/continuous-index-maintenance-20261021.md)。
+使用者另明確要求「持續更新雲端索引」。採本對話每小時一次的 Codex 持續任務，允許依既有流程更新已公開文章的搜尋索引及相容 corpus 提升；此為第５點「不新增排程」的限縮例外，僅限索引維護，不含發文或訂閱者通知。沒有新版本時只讀取與比對，不呼叫模型、不寫入索引。詳細流程見 [持續索引操作紀錄](../changes/build-article-discovery-knowledge/continuous-index-maintenance-20261021.md)。
 
 變更時仍須核實當期免費方案與所有版本的儲存量，先在既有共享 D1 額度中原子預留本輪最壞成本，保留未知結果的扣額，完成供應商讀回與公開版本重查後才提升。存取不足、缺少可安全執行的工具、另有未完成輪次或操作者已停用服務時，保留關鍵字搜尋並回報；不藉本任務更改開關、推送 Git、重新部署、換模型或升級付費。
 
@@ -38,8 +38,8 @@
 
 ## 證據及來源
 
-- [２０２６－１０－２１正式語意搜尋驗收](../../openspec/changes/build-article-discovery-knowledge/cloud-production-acceptance-20261021.md)：保存正式啟用、實際模型／索引、CI、手機與停用／恢復證據。此為既有決策的驗收回填，不改變付費超額授權或正式設定。
-- Spectra：`openspec/changes/build-article-discovery-knowledge/`，任務３．３／４．３；１．１的歷史先紅後綠缺口不能回補成已發生。
+- [２０２６－１０－２１正式語意搜尋驗收](../changes/build-article-discovery-knowledge/cloud-production-acceptance-20261021.md)：保存正式啟用、實際模型／索引、CI、手機與停用／恢復證據。此為既有決策的驗收回填，不改變付費超額授權或正式設定。
+- GK：`docs/changes/build-article-discovery-knowledge/`，任務３．３／４．３；１．１的歷史先紅後綠缺口不能回補成已發生。
 - 本機原始操作紀錄：`output/discovery/merge-deploy-cloud-20261021/`。免費方案截圖／DOM、全帳戶 AI GraphQL 用量、模型輸出識別、部署產物與索引計畫分別保存，不將準備檔當作供應商餘額。
 - [Workers AI 計價與免費硬上限](https://developers.cloudflare.com/workers-ai/platform/pricing/)。BGE-M3 的 Neurons 換算與美元顯示精度差異，沿用既有費率查核文件，不套用到其他模型。
 - [BGE-M3 官方模型](https://developers.cloudflare.com/workers-ai/models/bge-m3/)。模型頁的 context／參數敘述與既有 SDK 格式應分別實測，不能僅憑表格宣稱最大輸入已驗收；本輪以更低的４０９６ UTF-8 bytes 作單筆上限。
@@ -59,12 +59,12 @@
 
 D1 保存單一租約、進度、已核實向量清冊、待讀回向量及３０天操作收據。推論前預留，結果先保存再上傳；有保存結果的上傳可以安全重做，結果不明的推論停止並等待處理。所有目前段落完整讀回、修訂及數值核對通過且公開版本未變，才條件式提升作用中 corpus。只清理清冊可證明屬於本搜尋、已不在目前公開文章的舊向量；未知資料不刪除。每分鐘檢查不等於新文章一分鐘內就完成：更新會分批，供應商延遲或額度不足時保留新版關鍵字搜尋。
 
-啟用順序是完整本機驗證、隔離雲端驗收、不含排程且背景停用的正式部署、正式搜尋核對，最後才開啟排程。只增加索引同步；搜尋介面、Pages 版本、模型及免費方案不變。正式版本與實際驗收見 [雲端同步紀錄](../../openspec/changes/build-article-discovery-knowledge/cloud-hosted-sync-20261021.md)。
+啟用順序是完整本機驗證、隔離雲端驗收、不含排程且背景停用的正式部署、正式搜尋核對，最後才開啟排程。只增加索引同步；搜尋介面、Pages 版本、模型及免費方案不變。正式版本與實際驗收見 [雲端同步紀錄](../changes/build-article-discovery-knowledge/cloud-hosted-sync-20261021.md)。
 
 
 ## main 正式部署結果回填（２０２６－１０－２２）
 
-本節不新增決策。PR ＃５４合併後的 main `c0e30ed` 已完成 CI 與 Cloudflare 部署，正式版本 `b8922dce-07de-4c8f-b52b-d4207ccea347`。程式讀回、自然 cron、語意 API 與手機操作均通過；兩個開關、BGE-M3、免費方案硬上限、D1 policy 及證據期限完全保留。本機任務維持暫停，沒有重新部署 Pages。完整證據與自然新增文章仍待驗收的界線見 [main 部署驗收](../../openspec/changes/build-article-discovery-knowledge/main-cloudflare-acceptance-20261022.md)。
+本節不新增決策。PR ＃５４合併後的 main `c0e30ed` 已完成 CI 與 Cloudflare 部署，正式版本 `b8922dce-07de-4c8f-b52b-d4207ccea347`。程式讀回、自然 cron、語意 API 與手機操作均通過；兩個開關、BGE-M3、免費方案硬上限、D1 policy 及證據期限完全保留。本機任務維持暫停，沒有重新部署 Pages。完整證據與自然新增文章仍待驗收的界線見 [main 部署驗收](../changes/build-article-discovery-knowledge/main-cloudflare-acceptance-20261022.md)。
 
 
 ## 本機錯誤階段識別（２０２６－１０－２２，尚未部署）
@@ -82,19 +82,19 @@ D1 保存單一租約、進度、已核實向量清冊、待讀回向量及３�
 
 此節取代前次診斷工作中「不延長來源／整體期限」的限制，保留當時證據。BGE-M3、免費方案及每日保守上限、證據到期、兩個正式開關與 cron 不變。本次未部署、未推送、未呼叫雲端模型或修改正式資料。瀏覽器等待期限屬於靜態 Pages 程式；未來如獲部署授權，須協調發布 Worker 與 Pages，單獨更新 Worker 仍會被舊瀏覽器程式的五秒期限中止。
 
-完整修正、取捨與本機驗證見 [來源下載修正紀錄](../../openspec/changes/build-article-discovery-knowledge/source-download-repair-20261022.md)。
+完整修正、取捨與本機驗證見 [來源下載修正紀錄](../changes/build-article-discovery-knowledge/source-download-repair-20261022.md)。
 
 
 ## 來源修正正式部署結果回填（２０２６－１０－２２）
 
 這是既有決策的結果紀錄，取代前節「本機候選」作為目前交付狀態，保留歷史證據。main `ecfebeb` 已同時部署 Worker `88aa9c47-20d6-4563-bbae-5c42b3f405e2` 與 Pages（部署 `39658022913`），程式／靜態產物讀回一致，２／１５／２０／２２秒分層預算已生效。實際語意 API、關鍵字降級與恢復、３２０／３９０像素及文章錨點通過。
 
-Pages 重建產生新 corpus，但３３篇／２６３３段修訂不變。自然排程開始重用並完成首批讀回；本次以既有授權的一次性前景維護取得同一租約、保守預留、完整供應商核對後重用既有向量，完整讀回才條件式提升作用中 corpus。索引對齊沒有新增文章嵌入或儲存維度；搜尋驗收仍有實際 BGE-M3 呼叫，正常扣既有額度。其餘 policy、免費硬上限、開關、cron 及證據期限不變，沒有新增本機排程。這不能取代任務１２．２的自然新增文章全程驗收。詳見[可攜式正式驗收證據](../../openspec/changes/build-article-discovery-knowledge/source-timeout-production-acceptance-20261022.md)。
+Pages 重建產生新 corpus，但３３篇／２６３３段修訂不變。自然排程開始重用並完成首批讀回；本次以既有授權的一次性前景維護取得同一租約、保守預留、完整供應商核對後重用既有向量，完整讀回才條件式提升作用中 corpus。索引對齊沒有新增文章嵌入或儲存維度；搜尋驗收仍有實際 BGE-M3 呼叫，正常扣既有額度。其餘 policy、免費硬上限、開關、cron 及證據期限不變，沒有新增本機排程。這不能取代任務１２．２的自然新增文章全程驗收。詳見[可攜式正式驗收證據](../changes/build-article-discovery-knowledge/source-timeout-production-acceptance-20261022.md)。
 
 
 ## main d92a05b 再次部署結果（２０２６－１０－２２）
 
-[本次驗收](../../openspec/changes/build-article-discovery-knowledge/main58-production-acceptance-20261022.md)記錄 PR ＃５８合併後的 main，Worker `1ddf7f63-75bb-4f04-8d04-2d118503a77e` 與 Pages `39664907333` 正式產物核對相符。重建造成新版 corpus；自然 cron 開始首批重用，一次性前景維護在既有租約／共享預留內完成２６３３個向量完整讀回後提升，隨後自然收據２４３至２４５ no_change。文章修訂未變，索引沒有新嵌入或新增儲存；實際語意驗收有正常扣額的模型呼叫。只更新作用中 corpus，其餘 BGE-M3、免費硬上限、開關、排程與期限全部保留。
+[本次驗收](../changes/build-article-discovery-knowledge/main58-production-acceptance-20261022.md)記錄 PR ＃５８合併後的 main，Worker `1ddf7f63-75bb-4f04-8d04-2d118503a77e` 與 Pages `39664907333` 正式產物核對相符。重建造成新版 corpus；自然 cron 開始首批重用，一次性前景維護在既有租約／共享預留內完成２６３３個向量完整讀回後提升，隨後自然收據２４３至２４５ no_change。文章修訂未變，索引沒有新嵌入或新增儲存；實際語意驗收有正常扣額的模型呼叫。只更新作用中 corpus，其餘 BGE-M3、免費硬上限、開關、排程與期限全部保留。
 
 這是既有決策的結果回填，不新增政策、服務或授權。手機、語意搜尋與關鍵字降級／恢復通過；自然新增文章全程同步仍未驗收，不關閉１２．２。此文件提交沒有再次操作供應商或正式設定。
 

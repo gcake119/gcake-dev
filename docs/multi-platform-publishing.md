@@ -108,7 +108,7 @@ Native web/mobile publishing can create, update, schedule and optionally notify 
 
 ## Publication state
 
-發佈執行狀態由 D1 統一保存，包含各平台的執行與嘗試紀錄、遠端文章 ID／URL、來源版本、重試與驗證結果，以及電子報寄送紀錄。文章正文、編輯狀態與 `publishedAt` 仍由 Git 管理。兩者分工依 [publishing-operations 規格](../openspec/specs/publishing-operations/spec.md)，不建立第二份可編輯正文。
+發佈執行狀態由 D1 統一保存，包含各平台的執行與嘗試紀錄、遠端文章 ID／URL、來源版本、重試與驗證結果，以及電子報寄送紀錄。文章正文、編輯狀態與 `publishedAt` 仍由 Git 管理。兩者分工依 [publishing-operations 規格](specs/publishing-operations/spec.md)，不建立第二份可編輯正文。
 
 各平台狀態獨立；文章來源版本更新時，舊平台結果應標示需要重新同步。更新文章、驗證結果與寄送電子報是不同操作，普通更新或重試不得再次寄信。API 成功不等於公開驗證完成。
 

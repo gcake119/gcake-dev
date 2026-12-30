@@ -14,13 +14,7 @@ Rules:
 - The Series manifest in this repo controls only how the external series is presented here.
 - The old site should link readers forward to `gcake-dev`.
 
-Run:
-
-```bash
-pnpm content:sync:ithome
-```
-
-目前此命令用於核對並恢復已部署的完賽快照，不重新取得來源清單或正文。快照仍是來源內容的保存副本，不改變正文所有權。
+完賽後，兩條 Pages 建置流程均使用 `pnpm content:restore:ithome`。這個命令會連線讀取已部署的快照，依獨立清冊核對固定版本及 30 篇原文，全部通過才替換本機建置用的快照。舊同步命令缺少這道獨立核對，不能用來替代。離線核對方式見[驗證與接手](verification.md#鐵人賽完結快照的還原來源)。
 
 ## 完賽後的完整快照（2026-10-13 已確認）
 

@@ -9,7 +9,7 @@
 - 原 ID **221099763** 驗收時為 **inconclusive／驗證未完成**，台北 03：39：20.992 查核代碼 SUBSTACK_DRAFT_LIST_INCOMPLETE；API／畫面如實顯示，沒有把先前 verified 或相同內容版本當成當次同步成功。發布仍為草稿、未安排寄送，真人實收未知。
 - 新建草稿與排程寫入關閉，既有原站發布設定、六篇原身分與排程／寄送承諾保留；沒有新啟用寄送。
 
-詳見 [f4ea22f 正式部署與驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/production-main-f4ea22f-20261020.md) 與 [機器摘要](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/production-main-f4ea22f-results.json)。後文各具日期的部署、候選與成功狀態屬歷史證據；最早唯讀 API 版本 66a6ea7d 的紀錄保留於原驗收文件。
+詳見 [f4ea22f 正式部署與驗收](archive/2026-10-20-automate-substack-draft-content-sync/production-main-f4ea22f-20261020.md) 與 [機器摘要](archive/2026-10-20-automate-substack-draft-content-sync/production-main-f4ea22f-results.json)。後文各具日期的部署、候選與成功狀態屬歷史證據；最早唯讀 API 版本 66a6ea7d 的紀錄保留於原驗收文件。
 
 ## 讀取方式
 
@@ -161,13 +161,13 @@ async function readDraftStatus(slug: string, signal?: AbortSignal) {
 | 221098688 | excluded | scheduled | armed |
 | 其餘三篇已公開原 ID | excluded | verified | not_armed |
 
-上表的 `221099763=verified` 僅屬上述舊版驗收快照，不適用於 03：38 部署後的驗收。`f4ea22f` 驗收時，該筆於台北 03：39：20.992 回報 `inconclusive／驗證未完成`，代碼 `SUBSTACK_DRAFT_LIST_INCOMPLETE`；詳見 [本次正式部署紀錄](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/production-main-f4ea22f-20261020.md)。前端以 API 的 checkedAt／version 為準；不得把歷史表格當成持續即時保證。既有 221098688 排程仍為 10／22 07：00 台北時間，原寄送承諾未更動。
+上表的 `221099763=verified` 僅屬上述舊版驗收快照，不適用於 03：38 部署後的驗收。`f4ea22f` 驗收時，該筆於台北 03：39：20.992 回報 `inconclusive／驗證未完成`，代碼 `SUBSTACK_DRAFT_LIST_INCOMPLETE`；詳見 [本次正式部署紀錄](archive/2026-10-20-automate-substack-draft-content-sync/production-main-f4ea22f-20261020.md)。前端以 API 的 checkedAt／version 為準；不得把歷史表格當成持續即時保證。既有 221098688 排程仍為 10／22 07：00 台北時間，原寄送承諾未更動。
 
 正式 HTTP 實測：健康 200；匿名列表／單篇 GET 401；匿名 POST／PUT／PATCH／DELETE 401，均為 UNAUTHENTICATED，私有路由帶 no-store。登入狀態以真實 Chrome 讀到成功列表／單篇、首末頁及 INVALID_PAGINATION／ARTICLE_NOT_FOUND。**已登入非 GET 的 405 與狀態讀取失敗 503 沿用相同候選本機路由測試證據，沒有宣稱正式注入故障或匯出 owner session 做該項測試。**
 
 三個既有 HTML／JS／CSS 雜湊、正式變數與 bindings、六篇 Substack 身分／排程／寄送承諾及同步設定雜湊都與部署前一致。沒有 migration、排程／文章寫入、發布或通知。正常 OAuth 登入會建立 CMS session，因此不宣稱整個驗收零 D1 寫入。
 
-部署與證據細節見 [正式部署驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/api-production-20261020.md)；完整同步資格／圖片支援見 [持續同步驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/continuous-provider-20261019.md)。前端 API 與同步 runtime 是不同交付層；圖片目前支援獨立 PNG，原圖雜湊、順序、alt 與連結均須驗證，無需增加前端寫入端點。
+部署與證據細節見 [正式部署驗收](archive/2026-10-20-automate-substack-draft-content-sync/api-production-20261020.md)；完整同步資格／圖片支援見 [持續同步驗收](archive/2026-10-20-automate-substack-draft-content-sync/continuous-provider-20261019.md)。前端 API 與同步 runtime 是不同交付層；圖片目前支援獨立 PNG，原圖雜湊、順序、alt 與連結均須驗證，無需增加前端寫入端點。
 
 
 ## 已實作的後台介面（2026／10／20）
@@ -178,7 +178,7 @@ async function readDraftStatus(slug: string, signal?: AbortSignal) {
 
 Chrome 候選介面以正式同源 GET API 讀取六篇列表與原 ID 221099415 單篇／刷新，三次新端點請求皆 200 與 no-store。當時 ID 221099763 回報 inconclusive，畫面如實顯示「驗證未完成」，不推定寄送失敗或自動重試寫入。既有舊發布查詢另有「發佈中心尚未設定。」訊息，未改動該舊流程。
 
-此為隔離 worktree 的實作與候選介面驗收；正式前端尚未部署、沒有 commit／push。真實 API 驗收只在自建 Chrome 分頁暫時載入候選 JS／CSS，正式 HTML、登入、API 與部署資產均維持原版本；分頁與覆寫已清除。詳細範圍、故障模擬與證據見 [前端介面驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/frontend-ui-20261020.md)。
+此為隔離 worktree 的實作與候選介面驗收；正式前端尚未部署、沒有 commit／push。真實 API 驗收只在自建 Chrome 分頁暫時載入候選 JS／CSS，正式 HTML、登入、API 與部署資產均維持原版本；分頁與覆寫已清除。詳細範圍、故障模擬與證據見 [前端介面驗收](archive/2026-10-20-automate-substack-draft-content-sync/frontend-ui-20261020.md)。
 
 
 ## 已正式部署的後台介面（2026／10／20 01：37 台北）
@@ -187,14 +187,14 @@ Chrome 候選介面以正式同源 GET API 讀取六篇列表與原 ID 221099415
 
 本次 Chrome 使用實際正式 Document／資產，兩端點及刷新皆 200／no-store，三種狀態獨立呈現；桌機與手機明暗主題通過。六篇原 ID、slug、既有排程與寄送承諾、私有同步設定皆保留，新建仍停用。既有舊發布查詢「發佈中心尚未設定。」訊息未改，新 Substack API 獨立成功。沒有新增真人實收證據。
 
-前一節的候選預覽屬歷史紀錄；最新部署及驗收見 [正式前端驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/frontend-production-20261020.md)。
+前一節的候選預覽屬歷史紀錄；最新部署及驗收見 [正式前端驗收](archive/2026-10-20-automate-substack-draft-content-sync/frontend-production-20261020.md)。
 
 
 ## 舊發布紀錄查詢已修正（2026／10／20）
 
 正式 version `099cf828-63ac-41c9-aadf-5ce8e4f1b707` 已接通舊 `/api/v1/publications/:slug?sourceRevision=…` 的既有歷史唯讀讀取。先前「發佈中心尚未設定。」來自 Worker 遺漏讀取器接線，已以正式 Chrome 200／no-store 及實際畫面驗收修復。缺少 Pages 歷史顯示「尚無發布紀錄」，不推定公開狀態。真實儲存讀取失敗仍顯示錯誤，production 舊操作沒有啟用。
 
-新 Substack 列表與單篇端點、三種獨立狀態保持原有契約；新建仍停用，六篇原身分／既有排程／寄送承諾未變。詳見 [舊查詢修正與驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/publication-read-fix-20261020.md)。
+新 Substack 列表與單篇端點、三種獨立狀態保持原有契約；新建仍停用，六篇原身分／既有排程／寄送承諾未變。詳見 [舊查詢修正與驗收](archive/2026-10-20-automate-substack-draft-content-sync/publication-read-fix-20261020.md)。
 
 
 ## GitHub Pages 已接上現行發布證據（2026／10／20）
@@ -203,24 +203,24 @@ Chrome 候選介面以正式同源 GET API 讀取六篇列表與原 ID 221099415
 
 `pages.source=release-queue`；`state` 為當前有效發布狀態或 not-recorded；`historyCount` 保留解鎖歷史數。`deployment.state` 只採相同發布 commit 的部署；`verification.state` 為 verified／page-only／incomplete／not-verified，時間取已保存的 verifiedAt／pageVerifiedAt，publicUrl 只在完整證據時提供。無關 main commit 不會令歷史查核變 stale；畫面明確標示這是已保存的結果，不代表現在內容重新驗證。
 
-此查詢只有 D1 SELECT，沒有 ingest、重新驗證、發布或 provider 存取。未發布稿仍顯示無紀錄；多個有效身分與讀取失敗維持 503，不當成空清單。Substack 兩個唯讀 API 與同步／發布／寄送三狀態維持原契約，新建仍停用。詳見 [Pages 現行紀錄正式驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/pages-current-20261020.md)。
+此查詢只有 D1 SELECT，沒有 ingest、重新驗證、發布或 provider 存取。未發布稿仍顯示無紀錄；多個有效身分與讀取失敗維持 503，不當成空清單。Substack 兩個唯讀 API 與同步／發布／寄送三狀態維持原契約，新建仍停用。詳見 [Pages 現行紀錄正式驗收](archive/2026-10-20-automate-substack-draft-content-sync/pages-current-20261020.md)。
 
 
 ## main 執行者收尾（2026／10／20）
 
-本節保存 2026／10／20 當時的驗收：正式後台 c65baef6 與當時 main 的 API／介面程式及資產相同，該次直接核對實際 Chrome GET／200／no-store、三種狀態與 390px 畫面，沒有重複部署。背景執行者已接上 PR41～43 修正，新 pin 1a07ebc2 的第 43 次自然輪次通過六篇盤點、兩篇完整 Saved 讀回，零內容寫入；原 ID／slug 與既有排程／寄送承諾不變，新建及排程寫入仍停用。原稿 221099415 最新查核為台北 15：45，另一草稿 221099763 為 15：49，真人實收仍未知。詳見 [正式收尾驗收](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/main-closeout-20261020.md)。排程試行 5.3 另待 10／22 既定時點後唯讀驗收，不因本次草稿封存提前完成。
+本節保存 2026／10／20 當時的驗收：正式後台 c65baef6 與當時 main 的 API／介面程式及資產相同，該次直接核對實際 Chrome GET／200／no-store、三種狀態與 390px 畫面，沒有重複部署。背景執行者已接上 PR41～43 修正，新 pin 1a07ebc2 的第 43 次自然輪次通過六篇盤點、兩篇完整 Saved 讀回，零內容寫入；原 ID／slug 與既有排程／寄送承諾不變，新建及排程寫入仍停用。原稿 221099415 最新查核為台北 15：45，另一草稿 221099763 為 15：49，真人實收仍未知。詳見 [正式收尾驗收](archive/2026-10-20-automate-substack-draft-content-sync/main-closeout-20261020.md)。排程試行 5.3 另待 10／22 既定時點後唯讀驗收，不因本次草稿封存提前完成。
 
 
 ## 草稿同步結案與後續保存狀態（2026／10／20）
 
-草稿同步 change 已歸檔；03：38 正式部署驗收的 221099763「驗證未完成」保留。後續唯讀 API 保存查核時間台北 16：56：48.056 已為 verified，仍是草稿、未安排寄送、真人實收未知。這是不同時間的證據，不回寫舊驗收，也不代表本次重驗 provider。現行安裝與既有資格連結盤點見 [結案紀錄](../openspec/changes/archive/2026-10-20-automate-substack-draft-content-sync/closeout-20261020.md)。新建與排程寫入仍關閉，排程真實公開驗收 5.3 尚未完成。
+草稿同步 change 已歸檔；03：38 正式部署驗收的 221099763「驗證未完成」保留。後續唯讀 API 保存查核時間台北 16：56：48.056 已為 verified，仍是草稿、未安排寄送、真人實收未知。這是不同時間的證據，不回寫舊驗收，也不代表本次重驗 provider。現行安裝與既有資格連結盤點見 [結案紀錄](archive/2026-10-20-automate-substack-draft-content-sync/closeout-20261020.md)。新建與排程寫入仍關閉，排程真實公開驗收 5.3 尚未完成。
 
 
 ## 發布時間已正式部署，Hermes 尚待驗收（2026／10／22）
 
 兩個 GET 端點新增相容的 actualTime／differenceSeconds 欄位，舊資料回傳 null。原定 07：00、實際 07：01：02.155 的文章，公開全文可驗證完成，同時顯示晚 62.155 秒。寄送與實收仍為獨立證據；公開文章不代表訂閱者收到通知。
 
-實作、部分草稿失敗隔離、成功事件去重及管理員權限診斷見 [此次修復規格](../openspec/changes/archive/2026-10-22-repair-substack-publication-notifications/design.md)。正式後台 version f2bead75-bf5c-470b-9edb-902c7be66ff6 已部署，Chrome 真實列表／單篇 GET 皆為 200／no-store，原 ID 221098688 已顯示獨立原定、實際與時間差。第 147 自然輪次已完成同 ID／slug／canonical／全文驗證；第 148 輪次證明替換快照的 Hermes 讀取權限已修復。Hermes 成功通知尚無 ACK：既有工作仍指向舊選用版本，管理員修正先在實際帳戶存取預檢停止，尚未對帳原 unknown 或更新工作。不得把後台驗收當成通知成功。詳見 [分層驗收狀態](../openspec/changes/archive/2026-10-22-repair-substack-publication-notifications/production-acceptance-20261022.json)。
+實作、部分草稿失敗隔離、成功事件去重及管理員權限診斷見 [此次修復規格](archive/2026-10-22-repair-substack-publication-notifications/design.md)。正式後台 version f2bead75-bf5c-470b-9edb-902c7be66ff6 已部署，Chrome 真實列表／單篇 GET 皆為 200／no-store，原 ID 221098688 已顯示獨立原定、實際與時間差。第 147 自然輪次已完成同 ID／slug／canonical／全文驗證；第 148 輪次證明替換快照的 Hermes 讀取權限已修復。Hermes 成功通知尚無 ACK：既有工作仍指向舊選用版本，管理員修正先在實際帳戶存取預檢停止，尚未對帳原 unknown 或更新工作。不得把後台驗收當成通知成功。詳見 [分層驗收狀態](archive/2026-10-22-repair-substack-publication-notifications/production-acceptance-20261022.json)。
 
 
 ## Hermes 已沿用原站流程完成自然驗收（2026／10／22）
@@ -229,16 +229,16 @@ Substack 成功通知已改用原站 Hermes 私訊流程，沿用原傳送器、
 
 正式 Worker version `10d512da-155c-4733-ac49-7136a30610c7`。新固定版本第 161 自然同步輪次於台北 18：30：06 完成 ID 221098688 的完整公開驗證；其他兩篇失敗草稿未阻擋本篇。原 Hermes 工作於 18：38：25 取得私訊平台 ACK 267，只有一次傳送嘗試；訊息分列原定、實際與晚 62.155 秒。原站三筆通知歷史與原 unknown 紀錄保留。
 
-沒有建立專用群組、改 timer／排程、重新發布或重寄訂閱者通知，新建仍停用。此成功通知已不依賴舊跨帳戶快照；其 PermissionError 的系統根因仍未確認，第 148 輪的單次成功不是永久修復證據。平台接受私訊、真人已讀與訂閱者寄送維持分開：後兩者仍 unknown，原排程試行 5.3 不因此完成。完整範圍及保留失敗見 [共用流程驗收](../openspec/changes/archive/2026-10-22-repair-substack-publication-notifications/shared-flow-20261022.md)。
+沒有建立專用群組、改 timer／排程、重新發布或重寄訂閱者通知，新建仍停用。此成功通知已不依賴舊跨帳戶快照；其 PermissionError 的系統根因仍未確認，第 148 輪的單次成功不是永久修復證據。平台接受私訊、真人已讀與訂閱者寄送維持分開：後兩者仍 unknown，原排程試行 5.3 不因此完成。完整範圍及保留失敗見 [共用流程驗收](archive/2026-10-22-repair-substack-publication-notifications/shared-flow-20261022.md)。
 
 
 ## Hermes 成功私訊縮為三行（2026／10／22）
 
 使用者已確認收到前述 ACK 267 的 Telegram 私訊；這是 Hermes 私訊實收證據，Substack 訂閱者寄送與實收仍未知。後續成功通知僅保留「Substack 同步發布驗證完成」、文章標題及公開連結三行。詳細發布時間與時間差仍由後台唯讀 API 及驗收紀錄保存。
 
-三行格式已安裝於正式共用通知流程，並以 Hermes 實際帳戶讀回確認；47 項相關 Python 驗證通過。此次沒有發送訊息，既有 ACK、單次傳送紀錄與去重識別保持不變，舊訊息不重送。排程、gateway、新建停用設定及原 ID／slug 均維持。詳見 [格式更新驗收](../openspec/changes/archive/2026-10-22-repair-substack-publication-notifications/three-line-format-20261022.json)。
+三行格式已安裝於正式共用通知流程，並以 Hermes 實際帳戶讀回確認；47 項相關 Python 驗證通過。此次沒有發送訊息，既有 ACK、單次傳送紀錄與去重識別保持不變，舊訊息不重送。排程、gateway、新建停用設定及原 ID／slug 均維持。詳見 [格式更新驗收](archive/2026-10-22-repair-substack-publication-notifications/three-line-format-20261022.json)。
 
 
 ## 發布驗證與 Hermes 通知修復已封存（2026／10／22）
 
-main CI 與遠端審查已通過，正式驗收證據完成回填；[結案紀錄](../openspec/changes/archive/2026-10-22-repair-substack-publication-notifications/closeout-20261022.md)分開保存全文公開驗證、私訊實收及三行格式讀回。訂閱者寄送／實收仍未知，排程試行 5.3 未完成。本次封存沒有更動 runtime、排程或通知紀錄，新建仍停用。
+main CI 與遠端審查已通過，正式驗收證據完成回填；[結案紀錄](archive/2026-10-22-repair-substack-publication-notifications/closeout-20261022.md)分開保存全文公開驗證、私訊實收及三行格式讀回。訂閱者寄送／實收仍未知，排程試行 5.3 未完成。本次封存沒有更動 runtime、排程或通知紀錄，新建仍停用。

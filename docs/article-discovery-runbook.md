@@ -1,8 +1,22 @@
 # 公開文章搜尋：正式站與本機操作手冊
 
-目前正式搜尋及索引更新皆由 Cloudflare 執行；最新操作方式見本文末「Cloudflare 自動同步索引」。以下前期停用／本機說明是階段紀錄，以最新決策與驗收收據為準。
+## 接手時先看這三項
 
-靜態文章搜尋已於２０２６－１０－２１依另行授權部署至正式 GitHub Pages；[正式部署與驗收紀錄](../openspec/changes/build-article-discovery-knowledge/production-acceptance-20261021.md) 保存來源、CI、資產讀回與手機畫面。本機 Ollama 比較／BGE-M3 預覽仍是獨立的前景工具；雲端語意服務維持停用，未建立 Cloudflare 資源或修改正式排程、Substack 設定。靜態上線不代表 provider 品質或雲端啟用驗收。
+進度、告警、正式驗收及架構修補分別保留在管理者的原始清冊。缺少同版紀錄時保留待驗。查詢途中停用的修正見[第 16.1 項](changes/build-article-discovery-knowledge/tasks.md)，不能據本機結果推定線上行為。
+
+- **搜尋與索引**　依[現行決策 ADR-001](decisions/ADR-001-cloudflare-semantic-search.md)核對免費額度、啟用條件與回復。本文「Cloudflare 自動同步索引」記錄雲端接手流程，前期停用及本機操作只適用各自日期和版本。
+- **進度與告警**　請分別取得唯讀進度驗收與告警交接紀錄，核對實際版本與權限。不可從歷史紀錄重啟觀察器。
+- **尚待驗收**　依[索引工作清單第 4.2、4.3 項](changes/fix-discovery-corpus-identity/tasks.md)追蹤新文章從偵測到生效的完整自然排程及人工品質驗收。收到告警或看到進度，都不足以結案。
+
+**切換搜尋版本時若回覆中斷**，先核對當時生效的索引版本與目標版本，再查同一批的逐段讀回、預留額度與收據順序。本機合成演練中，切換前後遇到錯誤，若程式還能記錄失敗，兩者都可能留下 `blocked`。若程序直接退出，最後一筆收據可能仍是 `uploaded`，單看這筆無法判斷目前生效的是哪一版。接手時也要核對原工作的租約，期限內和到期當下均可能回覆 `busy`。即使下一次是 `no_change`，仍無法補證上次的切換過程。資料不足時保留原紀錄，不據此手動重算或改動生效版本。
+
+**換版途中又改回原主題時**，先逐筆核對供應端是否受理舊版的移除要求、是否已處理完畢，重送過或沒收到回覆的也要查。再按目標版本逐筆比對實際可讀的搜尋向量與驗證紀錄。若無法釐清，保留待查，不憑一次讀回重送要求或判定交接完成。
+
+本機合成測試中，要求未送達和已受理但尚未生效時，同步紀錄可能完全相同。舊版回報 `cleaned` 也可能只看到了第一筆移除的結果。模擬第二筆在新版上傳後、切換前生效時，新版停下等待。若第二筆在切換後才生效，即使切換時兩筆都讀得到，下一次仍可能回報 `no_change` 卻只讀到一筆。尚未證明實際平台會以此順序處理。
+
+## 2026 年 10 月 21 日的靜態站交付
+
+靜態文章搜尋已於２０２６－１０－２１依另行授權部署至正式 GitHub Pages；[正式部署與驗收紀錄](changes/build-article-discovery-knowledge/production-acceptance-20261021.md) 保存來源、CI、資產讀回與手機畫面。本機 Ollama 比較／BGE-M3 預覽仍是獨立的前景工具；雲端語意服務維持停用，未建立 Cloudflare 資源或修改正式排程、Substack 設定。靜態上線不代表 provider 品質或雲端啟用驗收。
 
 ## 靜態文章庫
 
@@ -24,11 +38,15 @@
 
 自動規則漏抓的明確名稱對照可放在 `src/data/discovery/terminology-reviewed.json`。每筆保存文章身分、來源修訂、原文引句、兩個名稱與審閱者；建置只套用仍公開、修訂及完整引句一致、兩個名稱都在引句內的記錄。來源改版後須重新檢視證據，不自動沿用。校正表進入設定與文章庫雜湊，避免舊資產混用。概念解釋與相鄰提及不能只因同段出現就加入校正表。
 
-兩種文章模板依２０２６－１０－２３核准版面，依序呈現正文、「接著讀」、分享、訂閱及收合的「參考與引用」。系列已公開下一篇優先，上一篇／系列總覽集中；合併既有 further 與 related 候選的呈現，排除目前文章與前後篇，去重後有下一篇時最多２篇其他推薦，否則最多３篇。候選原排序、推薦計算及來源證據不變；引用不因推薦而消失，空群組不顯示。原文、canonical、官方主題分類與通知政策保留。詳見 `openspec/specs/article-ending/spec.md`。
+兩種文章模板依２０２６－１０－２３核准版面，依序呈現正文、「接著讀」、分享、訂閱及收合的「參考與引用」。系列已公開下一篇優先，上一篇／系列總覽集中；合併既有 further 與 related 候選的呈現，排除目前文章與前後篇，去重後有下一篇時最多２篇其他推薦，否則最多３篇。候選原排序、推薦計算及來源證據不變；引用不因推薦而消失，空群組不顯示。原文、canonical、官方主題分類與通知政策保留。詳見 `docs/specs/article-ending/spec.md`。
 
 ## 本機驗證
 
 沿用既有完整 gate：`pnpm test`、`pnpm check`、`pnpm build:all`、`pnpm release:dry-run`、`pnpm editorial:rehearse`。不另重複 aggregate 內的子檢查，不新增 CI 工作。
+
+最後兩個命令驗的是同一套本機發布流程。`editorial:rehearse` 透過[相容入口](../scripts/publishing/rehearse-editorial.ts)載入[發布演練](../scripts/publishing/release-dry-run.ts)。各命令進入演練時都會建立自己的臨時副本，不能當成兩種獨立的發布證據。現行[PR 檢查](../.github/workflows/validate-pr.yml)仍要求兩項各自成功。定位共同失敗時先核對版本、第一個錯誤及原始日誌，不必在五項之外再單跑相同演練。
+
+演練前核對當版根路徑及測試系列狀態。交接版與本版的根路徑和測試準備方式有差異，不能移植演練結果。實際發布、通知及人工驗收仍須另行核准。
 
 建置後執行 `pnpm discovery:inspect`，核對所有資產雜湊、文章修訂、段落錨點與合計 gzip 大小。先執行 `node --import tsx scripts/discovery/freeze-sample.ts`，依本次公開文章與有證據的詞義產生 `test/discovery/retrieval-judgments-current.json`；再執行 `node --import tsx scripts/discovery/evaluate.ts`。舊的中文／改寫題只在來源修訂及證據仍一致時沿用。來源或設定不合會拒絕評測；不要為得到通過而更改預期結果。
 
@@ -64,7 +82,7 @@ IP 只用於具密鑰、逐分鐘更新的短期雜湊，應用不記錄原始�
 
 ## 尚未達成的驗收
 
-實作紀錄及逐情境對照位於 `openspec/changes/build-article-discovery-knowledge/`。依使用者最新決策，評測資料隨公開文章增加，不設固定題數、分類配額、樣本比例或品質百分比門檻；沒有某類資料只記錄現況，不視為待補名額或發布阻擋。每次明確凍結當期資料後才評分，歷史已觀察題目標示為回歸證據，不冒稱全新 held-out。零題時顯示無資料與 null 指標，不捏造通過率。舊 v1 至 v5 及萃取報告保留為歷史紀錄。
+實作紀錄及逐情境對照位於 `docs/changes/build-article-discovery-knowledge/`。依使用者最新決策，評測資料隨公開文章增加，不設固定題數、分類配額、樣本比例或品質百分比門檻；沒有某類資料只記錄現況，不視為待補名額或發布阻擋。每次明確凍結當期資料後才評分，歷史已觀察題目標示為回歸證據，不冒稱全新 held-out。零題時顯示無資料與 null 指標，不捏造通過率。舊 v1 至 v5 及萃取報告保留為歷史紀錄。
 
 目前保存的１０筆原文中，１筆是可用的中英名稱對照，９筆屬於概念解釋；概念解釋不會因取消題數門檻就變成同義詞。資料不足不阻擋，但沒有來源、歧義、非公開文章混入及實際功能錯誤仍須處理。
 
@@ -84,7 +102,7 @@ IP 只用於具密鑰、逐分鐘更新的短期雜湊，應用不記錄原始�
 
 僅允許安裝中的 `bge-m3:latest`／`embeddinggemma-2:latest`，不下載或替換模型，拒絕 redirect 與非 loopback endpoint。這是獨立研究 CLI，不被網站、Worker、發布流程或 CI 自動呼叫。兩模型的格式／維度／快取隔離；沒有改動正式 BGE-only allowlist 或零額度預設。
 
-本次實測比較見 `openspec/changes/build-article-discovery-knowledge/ollama-comparison-20261021.md`。Gemma 2 是本機安裝的較新模型，不等同原先 Cloudflare `embeddinggemma-300m` 候選，不能直接沿用價格、免費、維度或 provider 品質結論。本機觀察不會把３．３／４．３的雲端與正式接線驗收改標完成。
+本次實測比較見 `docs/changes/build-article-discovery-knowledge/ollama-comparison-20261021.md`。Gemma 2 是本機安裝的較新模型，不等同原先 Cloudflare `embeddinggemma-300m` 候選，不能直接沿用價格、免費、維度或 provider 品質結論。本機觀察不會把３．３／４．３的雲端與正式接線驗收改標完成。
 
 
 ## 本機 BGE-M3 搜尋頁驗收
@@ -166,16 +184,16 @@ Vectorize 先建立 metadata indexes，再 upsert；上傳與索引處理完成�
 
 ## 正式雲端驗收結果（２０２６－１０－２１）
 
-[完整驗收收據](../openspec/changes/build-article-discovery-knowledge/cloud-production-acceptance-20261021.md)記錄 PR ＃５１／５２／５３、Pages／Worker 不同的釘選版本、實際模型及索引、Computer Use 搜尋／手機／回復，以及免費界線。本次驗收結束時，正式語意搜尋已啟用，３．３／４．３已完成，規劃為２６／２７項；前文２４／２７與尚未授權的表格是當時的歷史紀錄，僅１．１的不可回補歷史測試證據保留未勾選。
+[完整驗收收據](changes/build-article-discovery-knowledge/cloud-production-acceptance-20261021.md)記錄 PR ＃５１／５２／５３、Pages／Worker 不同的釘選版本、實際模型及索引、Computer Use 搜尋／手機／回復，以及免費界線。本次驗收結束時，正式語意搜尋已啟用，３．３／４．３已完成，規劃為２６／２７項；前文２４／２７與尚未授權的表格是當時的歷史紀錄，僅１．１的不可回補歷史測試證據保留未勾選。
 
 CLI 部署後，先重新載入 Cloudflare 控制台再變更開關。本次曾因舊控制台保留舊版本，在變更變數時復部署舊程式；不能只看 SEMANTIC_ENABLED，還要核對當前部署版本與正式程式讀回。停用時保留最新公開文章，確認關鍵字可用及預留額度不變；恢復後確認 hybrid 與重試隱藏。
 
-UTC 每日自動重設的例外已生效，不需每天人工重開；目前帳戶／計價／隱私證據期限是２０２６－１１－２０ UTC ００：００。屆期未重新核實仍停用；未來文章版本若沒有相容索引，維持新版關鍵字搜尋，不能自動升級付費或宣稱已有自動建索引排程。
+UTC 每日自動重設的例外已生效，不需每天人工重開；該次驗收的帳戶／計價／隱私證據期限是２０２６－１１－２０ UTC ００：００。屆期未重新核實仍停用；未來文章版本若沒有相容索引，維持新版關鍵字搜尋，不能自動升級付費或宣稱已有自動建索引排程。
 
 
 ## 持續索引維護（歷史，已由下節 Cloudflare 排程取代）
 
-依使用者「持續更新雲端索引」要求，採每小時檢查的 Codex 對話持續任務；[維護流程與執行證據](../openspec/changes/build-article-discovery-knowledge/continuous-index-maintenance-20261021.md)保存排程識別與首次核對。這是前述「無自動建索引排程」現況的後續變更，原正式驗收收據仍保留當時狀態。
+依使用者「持續更新雲端索引」要求，採每小時檢查的 Codex 對話持續任務；[維護流程與執行證據](changes/build-article-discovery-knowledge/continuous-index-maintenance-20261021.md)保存排程識別與首次核對。這是前述「無自動建索引排程」現況的後續變更，原正式驗收收據仍保留當時狀態。
 
 沒有新公開版本時只讀、不推論。版本變更時，依原有準備／免費容量／共享 D1 預留／供應商完整讀回／提升程序執行；憑證先由 Wrangler 正常刷新並確認原帳戶，仍失敗就回報，不輸出權杖或擴權。不可只因有排程就把未來文章變更驗收標為完成。此排程依賴本機 Codex 執行，未增加 Cloudflare cron 或網站部署流程。
 
@@ -184,19 +202,19 @@ UTC 每日自動重設的例外已生效，不需每天人工重開；目前帳�
 
 ## Cloudflare 自動同步索引
 
-背景更新使用 `gcake-public-search-production` 的每分鐘 Cron Trigger，不需要本機 Codex、Ollama 或電腦持續開機。先前每小時的 Codex 任務 automation-2 已暫停。只有網站真正公開的新文章庫才觸發內容更新，沒有變更不會重新產生向量。一般檢查仍會留下簡短 D1 收據並扣背景執行／資料庫保守額度。
+2026 年 10 月 21 日的部署使用 `gcake-public-search-production` 的每分鐘 Cron Trigger，不需要本機 Codex、Ollama 或電腦持續開機。當時已暫停每小時的 Codex 任務 automation-2。接手時另核實際部署版本、開關、排程及有效證據。只有網站真正公開的新文章庫才觸發內容更新，沒有變更不會重新產生向量。一般檢查仍會留下簡短 D1 收據並扣背景執行／資料庫保守額度。
 
 流程是：核對公開 manifest 與政策 → 取得單一租約 → 清理可證明已過期的本搜尋向量 → 每批最多１６段重用或產生相容向量 → 保存結果 → 上傳 → 下一輪完整讀回核對 → 全部完成且來源未變後切換作用中版本。舊文章不會因更新失敗重新出現在結果。更新期間或免費額度不足時，網站保留目前版本的關鍵字搜尋。每分鐘是檢查／續作頻率，不是整份索引完成時間保證。
 
-日常狀態：唯讀查詢 `discovery_sync` 取得進度、`discovery_sync_pending` 取得待核對結果、`discovery_sync_receipts` 取得最近３０天的結果；讀取時不要印出向量 payload 或任何 secret。`no_change` 是正常無變更，`uploaded`／`awaiting_readback`／`verified` 是續作中，`promoted` 是完整核對後切換成功。`quota_exceeded` 等待下一個已核實的 UTC 日額度；`ineligible` 檢查證據期限及政策；`blocked`／`source_changed` 需要依保存的資料定位原因，不能刪除預留或盲目重播推論。
+日常狀態：唯讀查詢 `discovery_sync` 取得進度、`discovery_sync_pending` 取得待核對結果、`discovery_sync_receipts` 取得最近３０天的結果；讀取時不要印出向量 payload 或任何 secret。`no_change` 是正常無變更，`uploaded`／`awaiting_readback`／`verified` 是續作中，`promoted` 是完整核對後切換成功。`quota_exceeded` 等待下一個已核實的 UTC 日額度；`ineligible` 檢查證據期限及政策；`blocked`／`source_changed` 需要依保存的資料定位原因，不能刪除預留或盲目重播推論。若上傳已送出，後續才停止或未取得回應，單看 blocked 無法判斷供應商是否收到。請依[中斷後的核對方式](verification.md#搜尋同步中斷後的核對)比對同批紀錄。
 
 停用背景更新只關閉 `INDEX_SYNC_ENABLED`；不要連帶關閉既有搜尋的 `SEMANTIC_ENABLED`。全部雲端處理停用則關閉後者。程式庫設定預設兩者皆停用，正式部署需明確保存當前開關，核對同一候選的部署結果後再開排程。不要直接重新部署預設設定而誤關正式服務；CLI 部署後先重新載入 Cloudflare 控制台，避免舊頁面複製舊版程式。
 
 `POST /internal/index-sync` 僅供持有加密 `INDEX_SYNC_TOKEN` 的操作人員執行固定公開來源的一步續作；未授權或非 POST 回覆４０４，不能指定網址、模型、corpus 或額度。秘密值只透過 Wrangler secret／secrets-file 設定，驗收暫存輸入檔會清除，不能放進 Git、文件、URL 或公開回應。需要人工處理時可在同一 Worker 以 Wrangler 更新秘密後使用，不需增加帳戶權限。一般排程不需要此憑證。
 
-每日最多８０００ Neurons 等既有本站上限及 Workers Free 供應商硬限制不變，與讀者查詢共用預留額度。任何未知結果保留扣額。當期免費／隱私證據仍於２０２６－１１－２０ UTC ００：００到期，到期未核實會停止雲端處理；每日重設不會延長此期限。最新實際部署、獨立 cron 收據、免費限制與驗收差異見 [雲端同步驗收](../openspec/changes/build-article-discovery-knowledge/cloud-hosted-sync-20261021.md)。
+每日最多８０００ Neurons 等既有本站上限及 Workers Free 供應商硬限制不變，與讀者查詢共用預留額度。任何未知結果保留扣額。[2026 年 10 月 21 日的雲端同步驗收](changes/build-article-discovery-knowledge/cloud-hosted-sync-20261021.md)所列免費與隱私證據已於 2026 年 11 月 20 日 UTC 00:00 到期。每日額度重設不會續期。另核當期免費與隱私證據、向量容量及各自期限，缺證時依 ADR-001 停用相應處理並保留關鍵字搜尋。舊紀錄無法證明目前是否已續期。
 
-後續經授權更新同一正式 Worker、且確定要維持目前兩個開關啟用時，從專案根目錄使用明確覆寫：
+僅在獲准更新同一正式 Worker、已核實兩個開關均啟用且本次獲准維持時，才從專案根目錄明確覆寫兩個開關。
 
 ```sh
 pnpm --filter @gcake/admin-worker exec wrangler deploy --config ../search-worker/wrangler.jsonc --env production --keep-vars --var SEMANTIC_ENABLED:true --var INDEX_SYNC_ENABLED:true
@@ -207,13 +225,13 @@ pnpm --filter @gcake/admin-worker exec wrangler deploy --config ../search-worker
 若 `INDEX_SYNC_ENABLED`／`SEMANTIC_ENABLED` 已停用，或政策一開始就過期／不符，排程會在進入工作前停止，不新增內容處理收據；`disabled`／`ineligible` 是受保護操作入口可讀取的回覆。可唯讀核對開關、policy 與最後收據時間定位，不能把舊的 no_change 當成仍在有效處理。這不影響靜態關鍵字搜尋。
 
 
-## 最新 main 部署驗收（２０２６－１０－２２）
+## main c0e30ed 的部署驗收（２０２６－１０－２２）
 
 PR ＃５４合併後，main `c0e30ed54e4d922522a44e2b6151dac7f12bbfe4` 的 CI `39632905875` 通過；已部署至 Cloudflare 搜尋 Worker，正式版本為 `b8922dce-07de-4c8f-b52b-d4207ccea347`，遠端程式與該 main bundle 完全一致。GitHub Pages 未重新部署。
 
 部署明確保留兩個 true 開關與原 cron；讀回 settings／D1 policy 均與部署前相同，仍使用 BGE-M3、免費方案硬上限、每日保守預留及原證據期限。後續部署沿用上節明確開關覆寫，不能僅用 --keep-vars 抵銷設定檔 false，也不重設額度或重跑既有 migrations。
 
-部署後自然收據＃３９／４０皆 no_change、pending 為零、２６３３個向量不變；正式 API 回 hybrid／２００。Computer Use 驗證３２０／３９０像素、語意結果、分頁及文章導覽正常，視窗已還原，本機 automation-2 維持暫停。[完整紀錄與可攜證據](../openspec/changes/build-article-discovery-knowledge/main-cloudflare-acceptance-20261022.md)。
+部署後自然收據＃３９／４０皆 no_change、pending 為零、２６３３個向量不變；正式 API 回 hybrid／２００。Computer Use 驗證３２０／３９０像素、語意結果、分頁及文章導覽正常，視窗已還原，本機 automation-2 維持暫停。[完整紀錄與可攜證據](changes/build-article-discovery-knowledge/main-cloudflare-acceptance-20261022.md)。
 
 剩餘未完成仍為１．１歷史紅測試證據與１２．２首個自然新增文章版本的完整同步提升；這次沒有新公開版本，不將 no_change 收據當作新增文章驗收。免費／隱私證據維持２０２６－１１－２０ UTC ００：００到期，未自動延長。本節為結果回填，不授權新的推送、部署或正式設定變更。
 
@@ -251,12 +269,12 @@ reason 僅為 failure（未分類依賴錯誤）、timeout（既有下載／整�
 
 此節取代前次診斷工作中「不延長來源／整體期限」的限制，保留當時證據。BGE-M3、免費方案及每日保守上限、證據到期、兩個正式開關與 cron 不變。本次未部署、未推送、未呼叫雲端模型或修改正式資料。瀏覽器等待期限屬於靜態 Pages 程式；未來如獲部署授權，須協調發布 Worker 與 Pages，單獨更新 Worker 仍會被舊瀏覽器程式的五秒期限中止。
 
-完整修正、取捨與本機驗證見 [來源下載修正紀錄](../openspec/changes/build-article-discovery-knowledge/source-download-repair-20261022.md)。
+完整修正、取捨與本機驗證見 [來源下載修正紀錄](changes/build-article-discovery-knowledge/source-download-repair-20261022.md)。
 
 
 ## 前次正式版本：來源修正共同發布（２０２６－１０－２２，ecfebeb）
 
-上述本機候選與舊版部署段落保留為階段紀錄。此階段已驗收 main `ecfebebaaaa1c0d070975d58dbd752ff497d1de7`，Worker `88aa9c47-20d6-4563-bbae-5c42b3f405e2`，Pages 部署 `39658022913`。兩份正式產物均與同一 main 建置相符；前端２２秒、Worker 整體２０秒、完整來源１５秒、小型 manifest 每次２秒已共同生效。操作與讀回見[正式驗收收據](../openspec/changes/build-article-discovery-knowledge/source-timeout-production-acceptance-20261022.md)。本節僅回填結果，未再次部署或變更服務。
+上述本機候選與舊版部署段落保留為階段紀錄。此階段已驗收 main `ecfebebaaaa1c0d070975d58dbd752ff497d1de7`，Worker `88aa9c47-20d6-4563-bbae-5c42b3f405e2`，Pages 部署 `39658022913`。兩份正式產物均與同一 main 建置相符；前端２２秒、Worker 整體２０秒、完整來源１５秒、小型 manifest 每次２秒已共同生效。操作與讀回見[正式驗收收據](changes/build-article-discovery-knowledge/source-timeout-production-acceptance-20261022.md)。本節僅回填結果，未再次部署或變更服務。
 
 Pages 重建即使文章修訂未變，也可能因快照資訊產生新 corpus。發布成功後仍需核對 manifest、作用中 policy、完整索引讀回與自然 cron 收據；兩版本未對齊時，４０９保留新版關鍵字結果是預期降級。本次自動同步已開始首批重用，但整庫以前景一次性維護完成：同一 D1 租約與共享保守預留，逐筆核對來源／修訂／模型／供應商向量，再重用既有數值；完整讀回全部１０２４維與 metadata／namespace、確認公開版本未變後才條件式提升 activeCorpusId。不能先改 policy 假裝就緒，也不能補滿已消耗額度。這是此次既有維護授權的紀錄，不是新的排程或可直接重播的操作腳本。
 
@@ -267,7 +285,7 @@ Pages 重建即使文章修訂未變，也可能因快照資訊產生新 corpus�
 
 ## 前次正式版本：main d92a05b（２０２６－１０－２２）
 
-[本次完整驗收與可攜證據](../openspec/changes/build-article-discovery-knowledge/main58-production-acceptance-20261022.md)：Worker `1ddf7f63-75bb-4f04-8d04-2d118503a77e`、Pages 部署 `39664907333` 均來自 main `d92a05ba66bb6adb26e551e791924a0a86facd8e`，正式程式與靜態產物讀回一致。程式、依賴與設定相對前次發布未變，既有２／１５／２０／２２秒預算持續生效。
+[本次完整驗收與可攜證據](changes/build-article-discovery-knowledge/main58-production-acceptance-20261022.md)：Worker `1ddf7f63-75bb-4f04-8d04-2d118503a77e`、Pages 部署 `39664907333` 均來自 main `d92a05ba66bb6adb26e551e791924a0a86facd8e`，正式程式與靜態產物讀回一致。程式、依賴與設定相對前次發布未變，既有２／１５／２０／２２秒預算持續生效。
 
 Pages 重建使 corpus 更新為 `e58ec806125977462eb0cf00285c3ab6c554a8ffb4535877556f388ce18e6637`，文章修訂與 passages digest 不變。自然收據２４１重用首批１６段；沿用上節一次性前景流程，以同一租約／共享預留完整核對並重用２６３３個向量，供應商非同步處理後完整讀回才條件式提升，收據２４２。自然 cron 收據２４３至２４５為新版 no_change；pending＝０、租約釋放。只改 activeCorpusId，未新建嵌入或增加儲存維度；沒有新增本機排程。
 
@@ -276,15 +294,15 @@ Pages 重建使 corpus 更新為 `e58ec806125977462eb0cf00285c3ab6c554a8ffb45358
 BGE-M3、免費硬上限、原每日上限、兩個 true 開關、cron 與２０２６－１１－２０ UTC ００：００期限保留，已消耗額度未補滿。剩餘仍為１．１歷史證據及１２．２首次自然新增文章完整同步驗收，本次不關閉。此為文件回填，沒有重跑正式驗收、推送、部署或變更設定。
 
 
-## 最新 Pages 與搜尋驗收：main 30ac964（２０２６－１０－２３）
+## main 30ac964 的 Pages 與搜尋驗收（２０２６－１０－２３）
 
-[完整部署與恢復紀錄](../openspec/changes/archive/2026-10-23-add-article-sharing/production-acceptance-20261023.md)保存 PR ＃６７、main CI 與 Pages 部署 `39960141344`。本輪 Worker 部署、settings 與排程不變；Pages ３８份 HTML 與部署產物一致。新版 corpus 先實際回覆４０９並保留關鍵字分頁，另獲明確正式資料維護授權後，重用２，６８８筆、補齊２６７段、完整讀回２，９５５筆後切換，API 及手機瀏覽器恢復 hybrid。
+[完整部署與恢復紀錄](archive/2026-10-23-add-article-sharing/production-acceptance-20261023.md)保存 PR ＃６７、main CI 與 Pages 部署 `39960141344`。本輪 Worker 部署、settings 與排程不變；Pages ３８份 HTML 與部署產物一致。新版 corpus 先實際回覆４０９並保留關鍵字分頁，另獲明確正式資料維護授權後，重用２，６８８筆、補齊２６７段、完整讀回２，９５５筆後切換，API 及手機瀏覽器恢復 hybrid。
 
 這是含前景維護的完成紀錄，不是新的可重播操作腳本；自然 no_change 不能結束１２．２全程自然新增文章驗收。BGE-M3、原免費硬上限／每日上限、paidOverage＝０及２０２６－１１－２０ UTC ００：００期限不變，沒有補滿額度，未讀取帳單。本次僅文件封存、提交及 PR，不再次部署、查詢模型或修改正式資料。
 
 ## 穩定身分與同步續作（２０２６－１０－２４，本機候選）
 
-變更 `fix-discovery-corpus-identity` 尚未部署。同一有效搜尋內容的不同還原時間／建置SHA保持同一corpusId；manifest仍保存sourceTree、eligibilityInstant、snapshotDigest與實際資產digest。真實公開資格／修訂、URL／中繼資料、詞彙與抽取設定變化仍換版本。不要把時間戳不同當成內容改動，也不要因corpus相同跳過每份資產hash與最終descriptor核對。
+本節保留部署前的設計。既有文章轉換的正式驗收與架構修補候選各自查原批核准紀錄，不能代替第 4.2、4.3 項。同一有效搜尋內容的不同還原時間／建置SHA保持同一corpusId；manifest仍保存sourceTree、eligibilityInstant、snapshotDigest與實際資產digest。真實公開資格／修訂、URL／中繼資料、詞彙與抽取設定變化仍換版本。不要把時間戳不同當成內容改動，也不要因corpus相同跳過每份資產hash與最終descriptor核對。
 
 候選Worker每輪最多讀回一批並準備下一批，保持每批１６段、每分鐘cron與４５秒期限。讀回超過１５秒或續作配額不足就記錄verified並退出；uploaded detail保存本輪已確認段數與新上傳／重用數，新上傳仍留待下一輪完整讀回。awaiting_readback不前進，UNKNOWN_INFERENCE保留扣額且不重播；saved output可安全重傳，pending跨真版本變動須停止處理，不能強制清空。
 

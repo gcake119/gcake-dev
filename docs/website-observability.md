@@ -34,7 +34,7 @@ Beacon Token 是供公開網頁辨識分析網站的值，不是 Cloudflare API 
 
 pnpm test:observability 會建置啟用／停用量測的真實 HTML，檢查全部產出閱讀頁面，並執行實際入口程式驗證正式 origin、路徑邊界、重複執行、Google 標記與無效 Token。測試僅使用固定假 Token，不呼叫第三方分析服務；臨時建置資料由測試 finally 區段清理。
 
-部署前沿用 pnpm test、pnpm check、pnpm build:all、pnpm release:dry-run。正式流程原有 content:sync:ithome 負責還原完整系列快照，不將驗證時取得的 generated snapshot 納入這次修改。
+部署前沿用 pnpm test、pnpm check、pnpm build:all、pnpm release:dry-run。完整系列快照依[完賽後的還原指引](external-content.md)處理。驗證時產生的快照不納入變更。
 
 部署後需分別記錄：Pages 成功部署版本、正式頁面實際載入 Beacon 與成功傳送、Cloudflare 收到測試流量、Google 擁有權驗證成功、Sitemap 接受狀態，以及網址索引狀態。不能用本機測試代替第三方驗收。
 
@@ -52,4 +52,4 @@ pnpm test:observability 會建置啟用／停用量測的真實 HTML，檢查全
 
 Sitemap 狀態說明與診斷流程：https://support.google.com/webmasters/answer/7451001
 
-詳細進度以 openspec/changes/add-website-observability/tasks.md 為準；尚未達成的第三方結果保持未完成。
+詳細進度見[流量與搜尋驗收清單](changes/add-website-observability/tasks.md)。第 2.2 項仍待第三方結果，網站可讀不能代替 Sitemap 處理成功。
