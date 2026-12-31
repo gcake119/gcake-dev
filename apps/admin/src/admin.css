@@ -236,7 +236,7 @@ h3 { font-size: var(--text-heading); }
 }
 .item-list, .series-list, .series-order, .media-grid { margin:0; padding:0; list-style: none; }
 .item-list li, .series-list li { border-bottom: 1px solid var(--rule); }
-.item-list a, .series-list a, .post-button {
+.item-list a, .post-button {
   width: 100%;
   min-height: 58px;
   padding:var(--space-12) 0;
@@ -251,6 +251,9 @@ h3 { font-size: var(--text-heading); }
   text-decoration: none;
 }
 .post-button { overflow: hidden; }
+.item-list .post-button { height: auto; white-space: normal; }
+.item-list .post-button strong { overflow-wrap: anywhere; white-space: normal; }
+.item-list .post-button .badge { flex-shrink: 0; }
 .post-button:hover strong { color: var(--accent); }
 .item-list span:first-child, .series-list .post-button > span:first-child { min-width: 0; }
 .item-list strong, .series-list strong, .item-list small, .series-list small { display: block; }
@@ -650,4 +653,46 @@ input, textarea, select, button { font-size: var(--text-body); }
 }
 [data-slot="collapsible-trigger"] {
   text-align: start;
+}
+
+.platform-row {display:grid;grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,1.4fr);gap:var(--space-16);padding:var(--space-16) 0;border-top:1px solid var(--rule);overflow-wrap:anywhere;line-height:1.6}
+.platform-row small,.platform-alert {display:block}
+.platform-alert {color:var(--danger)}
+.platform-evidence summary {cursor:pointer;color:var(--accent);padding-block:var(--space-12)}
+@media(max-width:760px){.platform-row{grid-template-columns:1fr;gap:var(--space-4)}}
+
+.series-card {padding:var(--space-16) 0;overflow-wrap:anywhere}
+.series-card h2 {margin:0;font-size:var(--text-heading)}
+.series-card h2 a {display:inline-block;color:var(--ink);text-decoration:none;padding-block:var(--space-4)}
+.series-card h2 a:hover {text-decoration:underline}
+.series-meter {display:flex;align-items:center;gap:var(--space-12);margin:var(--space-8) 0;font-size:var(--text-small)}
+.series-meter progress {accent-color:var(--accent);width:min(16rem,45%);height:12px}
+.series-card dl,.series-context {display:grid;grid-template-columns:6em minmax(0,1fr);gap:var(--space-8);margin:var(--space-12) 0;line-height:1.6}
+.series-card dt,.series-context dt,.series-card small {color:var(--muted)}
+.series-card dd,.series-context dd {margin:0;overflow-wrap:anywhere}
+.series-card summary {color:var(--accent);cursor:pointer;padding-block:var(--space-8)}
+.series-card ol {list-style:none;padding:0}
+.series-card ol li {display:grid;grid-template-columns:2em 1fr auto;gap:var(--space-8);padding:var(--space-12) 0;line-height:1.5}
+.series-card .next-entry,.series-card .next-entry small {color:var(--accent);font-weight:650}
+.series-post-copy {overflow-wrap:anywhere}
+@media(max-width:600px){
+  .series-card dl,.series-context {grid-template-columns:1fr;gap:var(--space-4)}
+  .series-card dd,.series-context dd {margin-bottom:var(--space-8)}
+  .series-card ol li {grid-template-columns:1.5em 1fr}
+  .series-card small {grid-column:2;white-space:normal}
+  .series-order li {gap:var(--space-4)}
+}
+
+.article-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--space-16);margin-bottom:var(--space-12)}
+.article-filters .series-filter{margin:0;min-width:0}
+.article-search{display:grid;gap:var(--space-8);font-size:var(--text-small);color:var(--muted);line-height:1.7}
+.article-search input{width:100%;min-width:0;min-height:var(--control-size);font-size:var(--text-body);border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:var(--radius-control);padding:var(--space-8)}
+.draft-note{color:var(--accent);font-size:var(--text-small)}
+.article-publication{display:flex;flex-wrap:wrap;gap:var(--space-8) var(--space-20);font-size:var(--text-small);line-height:1.7}
+.editor-icon-tools{align-items:center}
+.view-caption{color:var(--accent);cursor:pointer;margin-right:var(--space-12)}
+@media(max-width:600px){
+  .article-filters{grid-template-columns:1fr;gap:var(--space-8)}
+  .item-list .post-button .badge{max-width:40%;white-space:normal}
+  .article-publication{display:grid;gap:var(--space-4)}
 }

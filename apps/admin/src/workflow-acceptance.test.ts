@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { renderToString } from 'vue/server-renderer';
 import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc';
 import { parseHTML } from 'linkedom';
+import { seriesOrdinal } from './series-editor';
 import { EditorState } from './editor-state';
 import * as editorViews from './editor-state';
 import {statusPresentation,emptyStatusState,type DraftStatus} from './substack-status';
@@ -63,11 +64,12 @@ async function render(file: string, overrides: Record<string, unknown> = {}) {
     const state = {
       ...defaults, state: 'ready', workspaceMode: 'overview', overviewSection: 'articles',
       session: { authenticated: true, user: { login: '驗收作者' } },
-      posts: [], filteredPosts: [], series: [], media: [], publicationStates: [], mediaActions: {}, queueActions: {}, recordActions: {}, knownFixed: {},
+      posts: [], filteredPosts: [], series: [], seriesOrdinal, seriesCards: [], media: [], publicationStates: [], mediaActions: {}, queueActions: {}, recordActions: {}, knownFixed: {},
       confirmMediaDeletion: createConfirm(), iconPaths, nextEditorView: editorViews.nextEditorView, editorViewLabel: editorViews.editorViewLabel,
       preview: { html: '<p>未儲存的內容</p>', limitations: [] }, editorView: 'markdown',
       splitRatio: 50, editorTitle: '驗收文章', editorSlug: 'acceptance', editorSource: '# 未儲存的內容',
       targetState: () => undefined, contentStatusLabel: (s: string) => s,
+      scheduleStatus: (await import('./release-presentation')).scheduleStatus,
       releaseEstimate: () => '預計週四 07:00 起', eligibilityReason: () => '符合排程條件',
       publicationStatusLabel: () => '需人工處理', previewStatusLabel: () => '準備中',
       safeMessage: (s: string) => s, releaseLabel: () => '已排程',
@@ -84,7 +86,7 @@ async function render(file: string, overrides: Record<string, unknown> = {}) {
     return parseHTML('<html><body>' + await renderToString(app) + '</body></html>').document;
   } finally { await unlink(url); }
 }
-const post = { title: '驗收文章', slug: 'acceptance', source: '# 未儲存的內容', status: 'ready', series: [], baseBlobSha: 'blob' };
+const post = { path: 'src/content/posts/acceptance.md', title: '驗收文章', slug: 'acceptance', source: '# 未儲存的內容', status: 'ready', series: [], baseBlobSha: 'blob' };
 const buttons = (el: any) => [...el.querySelectorAll('button:not([role="combobox"])')].map((b: any) => b.textContent.trim());
 
 test('focused-navigation: articles are the default with distinct workspace links and no open creation form', async () => {
@@ -159,7 +161,7 @@ const queueItem = {slug:'acceptance',title:'驗收文章',seriesSlug:'series',or
 const queueState = {enabled:true,items:[queueItem],plan:[{slug:'acceptance',releaseAt:queueItem.estimatedAt}],blockedSeries:[],releases:[]};
 
 test('queue-summary: compact mode keeps next article and attention without complete action list', async () => {
-  const doc = await render('./ReleaseQueuePanel.vue', {props:{compact:true},queue:queueState,plannedItems:[queueItem],needsAttention:[],seriesGroups:[]});
+  const doc = await render('./ReleaseQueuePanel.vue', {props:{compact:true},queue:queueState,plannedItems:[queueItem],needsAttention:[],homeAlerts:[],seriesGroups:[]});
   assert.match(doc.body.textContent!, /驗收文章/);
   assert.ok(doc.querySelector('.release-list') === null);
   assert.ok(doc.querySelector('a'));
@@ -177,7 +179,7 @@ test('queue-action: per-article and series actions have independent scope with n
 
 test('plain-copy: unknown state and technical failures stay honest and do not expose internal values', async () => {
   const presentation = await import('./workflow-presentation');
-  assert.equal(presentation.contentStatusLabel('ready'),'已定稿');
+  assert.equal(presentation.contentStatusLabel('ready'),'待發布');
   assert.equal(presentation.publicationStatusLabel('future_internal_state'),'狀態待確認');
   assert.doesNotMatch(presentation.safeMessage('SQLITE_ERROR revision deadbeef','操作未完成，請稍後再試。'), /SQLITE|revision|deadbeef/);
 });
@@ -202,7 +204,7 @@ test('series-editing: unlocked sections retain editable progress, guarded remova
 });
 
 test('time-preview: preview and confirmation stages never show both sets of actions', async () => {
-  const base={preview:undefined,props:{compact:false},queue:queueState,tab:'預計發布',plannedItems:[queueItem],needsAttention:[],seriesGroups:[],overrideSlug:'acceptance',isFixed:()=>false};
+  const base={preview:undefined,props:{compact:false},queue:queueState,tab:'預計發布',plannedItems:[queueItem],needsAttention:[],homeAlerts:[],seriesGroups:[],overrideSlug:'acceptance',isFixed:()=>false};
   const before=await render('./ReleaseQueuePanel.vue',base);
   assert.deepEqual(buttons(before.querySelector('[aria-label="時間調整預覽操作"]')),['查看影響','取消']);
   assert.ok(before.querySelector('[aria-label="確認時間調整操作"]')===null);
@@ -363,7 +365,7 @@ test('actual-media-paste-drop: images insert after upload while failed and non-i
 for (const priorConflict of [false, true]) {
   test(`actual-stale-draft: merge and save stay on the opened article after prior conflict=${priorConflict}`, async () => {
     await withActualWorkspace(async s => {
-      const beta={...post,slug:'beta',title:'第二篇',source:'# 第二篇較新內容',baseBlobSha:'beta-blob',baseCommitSha:'beta-revision'};
+      const beta={...post,slug:'beta',path:'src/content/posts/demo/beta.mdx',title:'第二篇',source:'# 第二篇較新內容',baseBlobSha:'beta-blob',baseCommitSha:'beta-revision'};
       const storage:Record<string,any>={
         'gcake:draft:gcake119/gcake-dev:beta:older-blob':'第二篇的舊暫存',
         getItem(key:string){return this[key]??null;},
@@ -387,6 +389,7 @@ for (const priorConflict of [false, true]) {
       await s.saveToGit();
       assert.equal(writes.at(-1)?.url,'/api/v1/posts/beta');
       assert.equal(writes.at(-1)?.body.expectedBaseCommitSha,'beta-revision');
+      assert.equal(writes.at(-1)?.body.files[0].path,beta.path);
       assert.equal(writes.at(-1)?.body.files[0].expectedBlobSha,'beta-blob');
     });
   });
@@ -415,6 +418,36 @@ test('actual-body-media-focus: direct paste and drop preserve editing focus and 
   });
 });
 
+
+test('工作台沿用系列篇目開啟未儲存草稿，同名無關文章不覆蓋', async () => {
+  await withActualWorkspace(async s => {
+    const source = JSON.stringify({slug:'notes', editorial:{currentPost:'one',nextPost:'two'}, sections:[
+      {id:'first',posts:[{slug:'one',status:'draft'}]},
+      {id:'second',posts:[{slug:'two',status:'planned',workingTitle:'協作'}]},
+    ]});
+    s.series.value = [{slug:'notes',title:'筆記',postCount:2,writingFinalized:1,source,baseCommitSha:'revision'}];
+    s.workspaceMode.value = 'overview';
+    const key = 'gcake:draft:gcake119/gcake-dev:two:undefined';
+    const storage = new Map([[key,'另一份單篇暫存']]);
+    Object.assign(globalThis,{localStorage:{getItem:(k:string)=>storage.get(k) ?? null, setItem:(k:string,v:string)=>storage.set(k,v)}});
+    s.posts.value = [{...post,slug:'two'}];
+    await s.writeNext('notes');
+    assert.equal(s.workspaceMode.value,'overview');
+    s.posts.value = [];
+    await s.writeNext('notes');
+    assert.equal(s.workspaceMode.value,'post');
+    assert.equal(s.currentWriting.value.number,2);
+    assert.equal(s.editorTitle.value,'協作');
+    assert.equal(s.editorSlug.value,'two');
+    assert.equal(s.selectedPost.value.path,'src/content/posts/notes/two.md');
+    assert.match(s.editorSource.value,/series: notes/);
+    s.autosaveDraft();
+    assert.equal(storage.get(key),'另一份單篇暫存');
+    assert.match(s.editorSource.value,/status: draft/);
+    assert.equal(s.articleDirty.value,true);
+    assert.equal(s.seriesDirty.value,false);
+  });
+});
 
 test('actual-new-article: creating a draft clears recovery choices from the previous article',async()=>{
   await withActualWorkspace(async s=>{
@@ -517,7 +550,7 @@ test('publication-history-empty: missing Pages history is presented as no record
 
 
 test('current Pages actual template shows saved publication, deployment and public verification separately with historical Taipei time',async()=>{
- const pagesSummary={label:'已有公開驗證紀錄',deployment:'網站已部署',verification:'文章與 RSS 已驗證',verifiedAt:'2026/10/19 08:46（台北）',url:'https://blog.gcake119.com/posts/acceptance/'};const doc=await render('./App.vue',{workspaceMode:'post',selectedPost:post,pagesSummary});const target=doc.querySelector('.target-grid')!;assert.match(target.textContent!,/已有公開驗證紀錄/);assert.match(target.textContent!,/部署：網站已部署/);assert.match(target.textContent!,/公開驗證：文章與 RSS 已驗證/);assert.match(target.textContent!,/2026\/10\/19 08:46/);assert.match(target.textContent!,/已保存.*不會重新驗證/s);assert.equal(target.querySelector('a')?.getAttribute('href'),pagesSummary.url);
+ const pagesSummary={label:'已有公開驗證紀錄',deployment:'網站已部署',verification:'文章與 RSS 已驗證',verifiedAt:'2026/10/19 08:46（台北）',url:'https://gcake119.github.io/gcake-dev/posts/acceptance/'};const doc=await render('./App.vue',{workspaceMode:'post',selectedPost:post,pagesSummary});const target=doc.querySelector('.target-grid')!;assert.match(target.textContent!,/已有公開驗證紀錄/);assert.match(target.textContent!,/部署：網站已部署/);assert.match(target.textContent!,/公開驗證：文章與 RSS 已驗證/);assert.match(target.textContent!,/2026\/10\/19 08:46/);assert.match(target.textContent!,/已保存.*不會重新驗證/s);assert.equal(target.querySelector('a')?.getAttribute('href'),pagesSummary.url);
 });
 test('actual Pages reply is stored for selected article and cleared before another failed read',async()=>{
  await withActualWorkspace(async s=>{globalThis.fetch=async()=>Response.json({states:[],pages:{state:'verified-public',source:'release-queue'}});await s.loadPublicationStates();assert.equal(s.pagesStatus.value.state,'verified-public');globalThis.fetch=async()=>Response.json({error:{message:'查詢失敗'}},{status:503});await s.loadPublicationStates({...s.selectedPost.value,slug:'next'});assert.equal(s.pagesStatus.value,undefined);assert.equal(s.publicationMessage.value,'查詢失敗');});
@@ -541,7 +574,7 @@ test('publication history ignores earlier replies after a newer article query co
 
 for(const timing of ['completed','late-success','late-error']) test(`new-draft-publication-isolation: ${timing} old Pages evidence cannot appear on an unsaved draft`,async()=>{
  await withActualWorkspace(async s=>{
-  const old=()=>Response.json({states:[{postSlug:'acceptance',target:'github_pages',status:'verified'}],pages:{source:'release-queue',state:'verified-public',historyCount:1,deployment:{state:'deployed'},verification:{state:'verified',verifiedAt:'2026-10-19T00:46:59Z',publicUrl:'https://blog.gcake119.com/posts/acceptance/'}}});
+  const old=()=>Response.json({states:[{postSlug:'acceptance',target:'github_pages',status:'verified'}],pages:{source:'release-queue',state:'verified-public',historyCount:1,deployment:{state:'deployed'},verification:{state:'verified',verifiedAt:'2026-10-19T00:46:59Z',publicUrl:'https://gcake119.github.io/gcake-dev/posts/acceptance/'}}});
   let reply!:(value:Response)=>void;
   globalThis.fetch=timing==='completed'?async()=>old():()=>new Promise(resolve=>{reply=resolve;});
   const reading=s.loadPublicationStates();if(timing==='completed')await reading;
@@ -555,3 +588,169 @@ for(const timing of ['completed','late-success','late-error']) test(`new-draft-p
 });
 
 test('Substack actual template independently renders confirmed time, actual seconds and lateness without delivery success',async()=>{const record:DraftStatus={...statusRecord,sync:{...statusRecord.sync,status:'excluded'},publication:{state:'verified',confirmedTime:'2026-10-21T23:00:00Z',actualTime:'2026-10-21T23:01:02.155Z',differenceSeconds:62.155},delivery:{evidence:'unknown',subscriberReceipt:'unknown'}};const doc=await renderSubstack(record);const evidence=[...doc.querySelectorAll('dd')].map(n=>n.textContent);assert.match(evidence[1],/公開驗證完成.*原定：.*07:00:00.*實際：.*07:01:02.*晚 62.155 秒/s);assert.match(evidence[2],/寄送結果未知.*尚無實收證據/);assert.deepEqual(buttons(doc),['重新讀取狀態']);});
+
+test('系列頁分開顯示作者定稿與發布狀態，缺少交接不能當成零篇', async () => {
+  const manifest = { title:'系列', slug:'notes', sections:[{id:'one',title:'第一章',status:'planned',
+    posts:Array.from({length:12},(_,i)=>({slug:'p'+i,status:i<10?'draft':'planned'}))}] };
+  for (const count of [10, undefined]) {
+    const doc = await render('./App.vue', { workspaceMode:'series', selectedSeries:{slug:'notes',writingFinalized:count},
+      seriesManifest:manifest, selectedSeriesStarted:false, availableStandalonePosts:[],
+      selectedSeriesProgress:{ready:0,total:12,published:0} });
+    const text = doc.body.textContent ?? '';
+    assert.match(text, count === undefined ? /定稿進度待確認/ : /已定稿 10／12 篇/);
+    assert.match(text, /已標記待發布 0 篇/);
+  }
+});
+
+test('首頁同時列出作者進度、下一篇與需處理的文章及原因', async () => {
+  const failed = {...queueItem, slug:'failed', title:'另一篇', state:'failed'};
+  const doc = await render('./ReleaseQueuePanel.vue', {
+    props:{compact:true, writingSeries:[{slug:'notes',title:'系列甲',writingFinalized:10,postCount:12}]},
+    queue:{...queueState, enabled:false, items:[queueItem,failed]}, needsAttention:[failed], homeAlerts:[failed],
+    releaseLabel: () => '發布失敗',
+  });
+  assert.match(doc.body.textContent!, /系列甲.*已定稿 10／12 篇/s);
+  assert.match(doc.body.textContent!, /驗收文章.*07:00/s);
+  assert.match(doc.body.textContent!, /另一篇.*發布失敗/s);
+  assert.match(doc.body.textContent!, /自動發布尚未啟用/);
+  assert.equal(doc.querySelector('.release-list'), null);
+});
+
+test('首頁排程讀取失敗仍可查看寫作進度，不顯示零異常', async () => {
+  const doc = await render('./ReleaseQueuePanel.vue', {
+    props:{compact:true, writingSeries:[{slug:'notes',title:'系列乙',writingFinalized:0,postCount:5}]},
+    message:'載入失敗',
+  });
+  assert.match(doc.body.textContent!, /已定稿 0／5 篇/);
+  assert.match(doc.body.textContent!, /載入失敗/);
+  assert.doesNotMatch(doc.body.textContent!, /目前沒有需處理的文章|暫無異常|無需處理/);
+});
+
+test('寫作工作台不把正常排程或主動暫停顯示成異常', async () => {
+  const doc = await render('./ReleaseQueuePanel.vue', {
+    props:{compact:true, writingSeries:[{slug:'notes',title:'系列甲',writingFinalized:10,postCount:12,nextWriting:'第 11 篇・討論分工'}]},
+    queue:queueState, needsAttention:[{...queueItem,reason:'PAUSED'}], homeAlerts:[],
+  });
+  assert.match(doc.body.textContent!, /下一篇寫作.*第 11 篇・討論分工/s);
+  assert.equal(doc.querySelector('a[href="#editor-title"]')?.textContent,'第 11 篇・討論分工');
+  assert.equal(doc.querySelector('progress')?.getAttribute('value'),'10');
+  assert.equal(doc.querySelector('a[href="#series"]')?.textContent,'系列甲');
+  assert.doesNotMatch(doc.body.textContent!, /需處理|內容工作台|查看全部系列|前往發布管理/);
+});
+
+test('發布管理直接顯示近期時段，正常時收起維護操作', async () => {
+  const doc = await render('./ReleaseQueuePanel.vue', {props:{compact:false}, queue:queueState, tab:'預計發布',
+    plannedItems:[queueItem], seriesGroups:[], needsAttention:[],homeAlerts:[], isFixed:()=>false});
+  assert.match(doc.querySelector('.upcoming')?.textContent ?? '', /驗收文章.*07:00/s);
+  assert.equal(doc.querySelector('details[open]'),null);
+  assert.equal(doc.querySelector('.release-alert'),null);
+});
+
+test('發布紀錄只對仍生效的異常開放恢復操作',async()=>{
+  const releases=['verified-public','failed','verification-unknown','failed'].map((state,i)=>({
+    id:String(i),slug:'acceptance',state,slot:queueItem.estimatedAt,unlockedAt:i===3?'2026-10-22':undefined,
+  }));
+  const doc=await render('./ReleaseQueuePanel.vue',{props:{compact:false},queue:{...queueState,releases},
+    tab:'執行紀錄',seriesGroups:[],needsAttention:[],homeAlerts:[]});
+  const rows=doc.querySelectorAll('.release-list li');
+  assert.deepEqual([...rows].map(row=>row.textContent.includes('檢查與恢復')),[false,true,true,false]);
+});
+
+test('發布結果按文章配對，保留只有排程的文章，換頁不借用其他篇的結果', async () => {
+  const { publicationResults } = await import('./release-presentation');
+  const record = {slug:'first', state:'failed'} as const;
+  const queue = { ...queueState, releases:[record, {...record,slug:'acceptance',unlockedAt:'old'}] };
+  const result = (slug:string) => publicationResults(queue as any, [{...statusRecord,slug}]);
+  const first = result('first');
+  assert.deepEqual(first.map(r => [r.slug,r.blog,r.publication?.label]), [
+    ['first','發布失敗','已排程'],['acceptance','預計發布',undefined],
+  ]);
+  const second = result('other');
+  assert.equal(second[0].publication,undefined);
+  assert.equal(second.find(r=>r.slug==='other')?.blog,'尚無發布紀錄');
+});
+
+test('系列編輯跨章接續編號，未連載時仍可調整篇序',async()=>{
+  const manifest={title:'系列',slug:'s',sections:['a','b'].map(id=>({id,title:id,status:'planned',posts:[{slug:id,workingTitle:id,status:'planned'}]}))};
+  const doc=await render('./App.vue',{workspaceMode:'series',selectedSeries:{slug:'s'},seriesManifest:manifest,
+    selectedSeriesStarted:false,availableStandalonePosts:[]});
+  assert.deepEqual([...doc.querySelectorAll('.post-ordinal')].map(n=>n.textContent),['1','2']);
+  assert.ok(doc.querySelector('[aria-label="調整第 2 篇順序"]'));
+  assert.match(doc.body.textContent!,/規劃中/);
+});
+
+test('網站預覽依服務設定顯示，未設定時保留即時預覽及互動內容限制提示',async()=>{
+  for (const available of [undefined,false,true]) {
+    const doc = await render('./App.vue',{workspaceMode:'post',selectedPost:post,websitePreviewAvailable:available,
+      preview:{html:'<p>即時內容</p>',limitations:[{message:'部分互動內容無法在此顯示，請建立網站預覽確認。'}]}});
+    assert.equal(doc.querySelectorAll('a[href="#website-preview"]').length,available ? 2 : 0);
+    assert.equal(!!doc.querySelector('#website-preview'),!!available);
+    assert.ok(doc.querySelector('#switch-article-view'));
+    assert.match(doc.querySelector('.limitation')!.textContent,/部分互動內容/);
+    if (!available) assert.doesNotMatch(doc.body.textContent!,/網站預覽|檢查網站實際版面/);
+  }
+});
+
+test('改稿或改開另一篇時，清除舊預覽並拒絕遲到的網站預覽',async()=>{
+  await withActualWorkspace(async s=>{
+    let finish!: (value: Response) => void;
+    globalThis.fetch=()=>new Promise<Response>(resolve=>{finish=resolve});
+    const original=s.editorSource.value;
+    s.session.value.websitePreviewAvailable=true;
+    const pending=s.requestFormalPreview();
+    s.editorSource.value+='新內容';
+    finish(Response.json({status:'ready',url:'https://preview.test/old',expiresAt:'2027-01-01T00:00:00Z'}));
+    await pending;
+    assert.equal(s.formalPreview.value,undefined);
+    s.editorSource.value=original;
+    assert.equal(s.formalPreviewMessage.value,undefined);
+    globalThis.fetch=async()=>Response.json({status:'ready',url:'https://preview.test/saved',expiresAt:'2027-01-01T00:00:00Z'});
+    await s.requestFormalPreview();
+    assert.equal(s.formalPreview.value.url,'https://preview.test/saved');
+    s.selectedPost.value={...s.selectedPost.value,slug:'second'};
+    await Promise.resolve();
+    assert.equal(s.formalPreview.value,undefined);
+  });
+});
+
+test('系列草稿在文章設定確認寫作定稿，未儲存或有衝突不可確認', async () => {
+  for (const [dirty, conflict] of [[false,false],[true,false],[false,true]]) {
+    const doc = await render('./App.vue',{workspaceMode:'post',selectedPost:{...post,status:'draft'},
+      currentWriting:{number:11,membership:{title:'筆記'}},articleDirty:dirty,recoveryConflict:conflict ? {draft:'暫存'} : undefined});
+    const action = [...doc.querySelectorAll('.article-settings button')].find(b=>b.textContent.trim()==='確認寫作定稿');
+    assert.ok(action);
+    assert.equal(action.hasAttribute('disabled') || action.getAttribute('aria-disabled')==='true',dirty || conflict);
+    assert.deepEqual(buttons(doc.querySelector('[aria-label="文章主要操作"]')),['儲存文章']);
+  }
+});
+
+test('標記待發布後只同步所屬系列，保留寫作進度與其他系列', async () => {
+  for (const mode of ['ready','stale','failed','standalone']) await withActualWorkspace(async s => {
+    const standalone = mode === 'standalone';
+    const memberships = standalone ? [] : [{slug:'notes',title:'筆記',sectionId:'first',position:0}];
+    const item = {slug:'notes',title:'筆記',postCount:1,writingFinalized:1,baseCommitSha:'old',
+      source:JSON.stringify({slug:'notes',sections:[{id:'first',posts:[{slug:post.slug,status:'draft'}]}]})};
+    s.series.value = [item,{...item,slug:'other'}];
+    s.selectedPost.value = {...post,status:'draft',series:memberships,baseCommitSha:'old'};
+    s.posts.value = [s.selectedPost.value];
+    Object.assign(globalThis,{localStorage:{getItem:()=>null}});
+    const requests:string[] = [];
+    globalThis.fetch = async (url,options) => {
+      const path = String(url);
+      requests.push(path);
+      if (options?.method === 'POST') return Response.json({commitSha:'new'});
+      if (path.includes('/publications/')) return Response.json({states:[]});
+      if (path === '/api/v1/posts/acceptance') return Response.json({...post,series:memberships,baseCommitSha:'new'});
+      if (mode === 'failed') return Response.json({}, {status:503});
+      return Response.json({...item,baseCommitSha:mode === 'stale' ? 'old' : 'new',source:item.source.replace('draft','ready')});
+    };
+    await s.finalizePost();
+    assert.equal(s.posts.value[0].status,'ready');
+    assert.equal(s.seriesCards.value[0].order[0].status,mode === 'ready' ? 'ready' : 'draft');
+    assert.equal(s.series.value[0].writingFinalized,1);
+    assert.equal(s.series.value[1].baseCommitSha,'old');
+    assert.deepEqual(requests.filter(url=>url.includes('/series')),standalone ? [] : ['/api/v1/series/notes']);
+    assert.equal(requests.filter(url=>url.endsWith('/finalize')).length,1);
+    if (mode === 'failed' || mode === 'stale') assert.match(s.editorMessage.value,/已標記待發布.*系列.*待確認/);
+  });
+});

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { PostSummary, SeriesSource } from '@gcake/admin-contract';
-import { createStandaloneSource, filterPostsBySeries, standalonePosts, updatePostTitle } from './post-series';
+import { createDraftSource, filterPostsBySeries, standalonePosts, updatePostTitle } from './post-series';
 
 const posts: readonly PostSummary[] = [
   { slug: 'standalone', path: 'src/content/posts/standalone.md', title: '單篇文章', status: 'draft', series: [], blobSha: 'one', commitSha: 'commit' },
@@ -25,7 +25,7 @@ test('series editor offers only posts absent from every manifest', () => {
 });
 
 test('new post source is standalone and contains no permanent article-type or series fields', () => {
-  const source = createStandaloneSource('新的單篇文章');
+  const source = createDraftSource('新的單篇文章');
   assert.match(source, /title: 新的單篇文章/);
   assert.match(source, /status: draft/);
   assert.doesNotMatch(source, /series:|section:|order:|standalone:/);
@@ -37,4 +37,12 @@ test('editing an article title updates only the frontmatter title', () => {
 
   assert.match(updated, /^---\ntitle: 新的：標題\nstatus: draft\n---/);
   assert.match(updated, /# 舊標題仍可出現在正文/);
+});
+
+test('搜尋可與系列篩選交集，支援標題、系列名和網址代稱', () => {
+  assert.deepEqual(filterPostsBySeries(posts,'all','  單篇  '), [posts[0]]);
+  assert.deepEqual(filterPostsBySeries(posts,'all','示範'), [posts[1]]);
+  assert.deepEqual(filterPostsBySeries(posts,'demo','CHAPTER'), [posts[1]]);
+  assert.deepEqual(filterPostsBySeries(posts,'standalone','示範'), []);
+  assert.deepEqual(filterPostsBySeries(posts,'demo','  '), [posts[1]]);
 });

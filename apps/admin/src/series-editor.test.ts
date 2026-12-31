@@ -7,6 +7,8 @@ import {
   moveSeriesPost,
   moveSeriesSection,
   parseSeriesManifest,
+  nextWritingTarget,
+  seriesOverview,
   removeEmptySeriesSection,
   serializeSeriesManifest,
   seriesDeleteConfirmation,
@@ -81,4 +83,49 @@ test('series title and slug edits preserve membership, order, and unknown fields
 test('series deletion confirmation explicitly says articles remain', () => {
   assert.match(seriesDeleteConfirmation('Agent Workflows', 3), /不會刪除 3 篇文章/);
   assert.match(seriesDeleteConfirmation('Empty', 0), /不會刪除文章/);
+});
+
+test('下一篇依跨章篇序與編輯指標顯示，缺件時不猜題目', () => {
+  const source = JSON.stringify({ slug:'notes', source:{type:'local'}, editorial:{nextPost:'two'}, sections:[
+    {posts:[{slug:'one',status:'draft'}]},
+    {id:'second',posts:[{slug:'two',status:'planned',workingTitle:'協作'}]},
+  ]});
+  const item = { slug:'notes', title:'筆記', postCount:2, source, path:'notes.yaml', baseCommitSha:'rev', baseBlobSha:'blob' };
+  const target = nextWritingTarget(item);
+  assert.equal(target?.number, 2);
+  assert.equal(target?.title, '協作');
+  assert.equal(target?.membership.sectionId, 'second');
+  assert.equal(nextWritingTarget({...item, postCount:3}), undefined);
+  for (const invalid of ['[', source.replace('two','missing'), source.replace('planned','published')]) {
+    assert.equal(nextWritingTarget({...item,source:invalid}), undefined);
+  }
+});
+
+test('各系列只採用自己的排程，定稿數與公開證據各自獨立', () => {
+  const source = JSON.stringify({slug:'notes', editorial:{nextPost:'b'},sections:[
+    {posts:[{slug:'a',status:'published'}]}, {posts:[{slug:'b',status:'planned',workingTitle:'下一題'}]},
+  ]});
+  const item = {slug:'notes',title:'系列',source,postCount:2,writingFinalized:1,path:'notes',baseCommitSha:'v1',baseBlobSha:'b1'};
+  const queue = {enabled:true,version:1,revision:'v1',items:[],blockedSeries:[],seriesReadyAt:{},releases:[],
+    plan:[{slug:'other',releaseAt:'2027-01-04T07:00:00+08:00'}]};
+  const result = seriesOverview(item,queue);
+  assert.equal(result.next,'第 2 篇・下一題');
+  assert.equal(result.publication,'公開結果待確認');
+  assert.equal(result.order[0].state,'已標記公開');
+  const moved = { ...queue, items:[{slug:'b',seriesSlug:'different',title:'另一系列',contentStatus:'ready',
+    state:'queued',postPaused:false,seriesPaused:false,notification:'external-unreported' as const}],
+    plan:[{...queue.plan[0],slug:'b'}] };
+  assert.equal(seriesOverview(item,moved).publication,'公開結果待確認');
+  assert.equal(seriesOverview(item,moved).order[1].state,'規劃中');
+  assert.equal(seriesOverview(item).publication,'發布狀態待確認');
+  assert.equal(seriesOverview({...item,source:'['},queue).next,'篇目待確認');
+});
+
+test('交接數量或上一篇與篇序矛盾時，不開啟錯篇', () => {
+  const source = JSON.stringify({slug:'notes',editorial:{currentPost:'one',nextPost:'two'},
+    sections:[{id:'chapter',posts:[{slug:'one',status:'draft'},{slug:'two',status:'planned',workingTitle:'第二篇'}]}]});
+  const item = {slug:'notes',title:'筆記',source,postCount:2,writingFinalized:1,path:'notes.yaml',baseCommitSha:'rev',baseBlobSha:'blob'};
+  assert.equal(nextWritingTarget(item)?.number,2);
+  assert.equal(nextWritingTarget({...item,writingFinalized:0}),undefined);
+  assert.equal(nextWritingTarget({...item,source:source.replace('"currentPost":"one"','"currentPost":"other"')}),undefined);
 });

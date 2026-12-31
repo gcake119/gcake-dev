@@ -19,6 +19,11 @@ test('formal preview route requires owner CSRF and forwards exact base plus unsa
       get: async () => undefined,
     },
   });
+  const session = await handle(new Request('https://admin.test/api/v1/auth/session', {
+    headers: { cookie: 'gcake_session=session' },
+  }));
+  assert.equal((await session.json()).websitePreviewAvailable, true);
+  assert.equal(inputs.length, 0);
   const missingCsrf = await handle(new Request('https://admin.test/api/v1/previews', { method: 'POST', headers: { cookie: 'gcake_session=session', 'content-type': 'application/json' }, body: '{}' }));
   assert.equal(missingCsrf.status, 403);
   const response = await handle(new Request('https://admin.test/api/v1/previews', {

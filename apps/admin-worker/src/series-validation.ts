@@ -79,3 +79,46 @@ export function reorderSeriesPosts(
   if (!sections.some((section) => section.id === sectionId)) throw new InvalidSeriesError([`找不到段落：${sectionId}`]);
   return { ...manifest, sections };
 }
+
+export function writingOverview(content: string) {
+  const parts = content.split(/(?=^## )/m);
+  const sections = parts.filter(part => /^## 目前總覽[ \t]*\r?$/m.test(part));
+  if (sections.length !== 1) return;
+  const lines = sections[0].split(/\r?\n/).filter(line => line.startsWith('- 已討論並正式定稿'));
+  const match = lines.length === 1 && /^- 已討論並正式定稿：([0-9]+) 篇。$/.exec(lines[0]);
+  if (match) return { section: sections[0], count: Number(match[1]) };
+}
+
+export function advanceWriting(manifest: SeriesManifestInput, slug: string, content: string) {
+  const overview = writingOverview(content);
+  const posts = manifest.sections.flatMap(section => section.posts);
+  const index = posts.findIndex(post => post.slug === slug);
+  if (!overview || overview.count !== index || manifest.source?.type === 'external' ||
+      manifest.editorial?.nextPost !== slug || !['planned','draft'].includes(posts[index].status) ||
+      manifest.editorial.currentPost !== posts[index-1]?.slug) return;
+  const next = posts[index + 1];
+  if (next && (!next.workingTitle?.trim() || /[\r\n]/.test(next.workingTitle) || !['planned','draft'].includes(next.status))) return;
+  const pointers = overview.section.split(/\r?\n/).filter(line => line.startsWith('- 下一篇：'));
+  const pointer = pointers.length === 1 && /^- 下一篇：第 (\d+) 篇〈(.+)〉(?:（候選標題）)?。?$/.exec(pointers[0]);
+  if (!pointer || Number(pointer[1]) !== index + 1 || pointer[2] !== posts[index].workingTitle?.trim()) return;
+  const count = index + 1;
+  const nextLabel = next ? `第 ${count + 1} 篇〈${next.workingTitle!.trim()}〉（候選標題）。` : '全系列已定稿。';
+  const section = overview.section
+    .replace(/^- 已討論並正式定稿：\d+ 篇。/m, `- 已討論並正式定稿：${count} 篇。`)
+    .replace(pointers[0], () => `- 下一篇：${nextLabel}`)
+    .replace(/^- 發布狀態：第 [^。\r\n]*正文與 manifest 均為 draft[^。\r\n]*。/m,
+      '- 發布狀態：寫作定稿不改變發布資格或排程。');
+  const history = content.replace(overview.section, () => section)
+    .replace(/^> 狀態：.*更新至第 \d+ 篇定稿。$/m, `> 狀態：更新至第 ${count} 篇定稿。`);
+  const followUp = next
+    ? `## 第 ${count + 1} 篇啟動\n\n${nextLabel}寫作提示待補，請先核對系列企劃與上一篇定稿。`
+    : '全系列已定稿。發布安排另行確認。';
+  const handoff = `${history.trimEnd()}\n\n## 第 ${count} 篇寫作定稿\n\n已確認儲存的草稿（${slug}）定稿。先前的啟動提示保留作為歷史紀錄。\n\n${followUp}\n`;
+  const updated = {
+    ...manifest,
+    editorial: { ...manifest.editorial, currentPost: slug, nextPost: next?.slug },
+    sections: manifest.sections.map(section => ({ ...section, posts: section.posts.map(post =>
+      post.slug === slug ? { ...post, status: 'draft' as const } : post) })),
+  };
+  return { manifest: updated, handoff, count };
+}

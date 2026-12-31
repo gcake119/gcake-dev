@@ -23,7 +23,7 @@ import type {
   PagesPublicationStatus,
 } from '@gcake/admin-contract';
 import { MediaValidationError } from './media.js';
-import { InvalidSeriesError, type SeriesManifestInput } from './series-validation.js';
+import { advanceWriting, InvalidSeriesError, type SeriesManifestInput } from './series-validation.js';
 import YAML from 'yaml';
 import { releaseApi } from './release-api.js';
 import type { ReleaseDelivery } from './release-delivery.js';
@@ -32,9 +32,10 @@ export type { DeploymentObservation, PostSource, PostSummary, SeriesSource } fro
 
 export interface GitHubContentReader {
   listPosts(): Promise<readonly PostSummary[]>;
+  getWritingHandoff?(slug: string): Promise<{ sha: string; content: string } | undefined>;
   getPost(slug: string): Promise<PostSource | undefined>;
-  listSeries(): Promise<readonly SeriesSource[]>;
-  getSeries(slug: string): Promise<SeriesSource | undefined>;
+  listSeries(includeWriting?: boolean): Promise<readonly SeriesSource[]>;
+  getSeries(slug: string, includeWriting?: boolean): Promise<SeriesSource | undefined>;
   getLatestDeployment(): Promise<DeploymentObservation | undefined>;
 }
 
@@ -272,6 +273,7 @@ export function createPhase1Handler(dependencies: Phase1Dependencies) {
       }
       return Response.json({
         authenticated: true,
+        ...(dependencies.previews ? { websitePreviewAvailable: true } : {}),
         user: session.user,
         csrfToken: session.csrfToken,
       });
@@ -546,13 +548,13 @@ export function createPhase1Handler(dependencies: Phase1Dependencies) {
         }
         if (url.pathname === '/api/v1/series') {
           return Response.json({
-            series: await dependencies.github.listSeries(),
+            series: await dependencies.github.listSeries(true),
           });
         }
         if (url.pathname.startsWith('/api/v1/series/')) {
           const slug = url.pathname.slice('/api/v1/series/'.length);
           if (!SAFE_SLUG.test(slug)) return jsonError(404, 'SERIES_NOT_FOUND', '找不到這個系列。');
-          const series = await dependencies.github.getSeries(slug);
+          const series = await dependencies.github.getSeries(slug, true);
           return series ? Response.json(series) : jsonError(404, 'SERIES_NOT_FOUND', '找不到這個系列。');
         }
         return Response.json({
@@ -582,6 +584,37 @@ export function createPhase1Handler(dependencies: Phase1Dependencies) {
       try {
         const payload = (await request.json()) as Record<string, unknown>;
         if (request.method === 'POST') {
+          if (payload.action === 'confirm-writing') {
+            const { seriesSlug, expectedBaseCommitSha, expectedBlobSha } = payload;
+            const reader = dependencies.github;
+            if (typeof seriesSlug !== 'string' || !SAFE_SLUG.test(seriesSlug) ||
+                typeof expectedBaseCommitSha !== 'string' || typeof expectedBlobSha !== 'string')
+              return jsonError(400, 'VALIDATION_FAILED', '請重新開啟已儲存的系列草稿。');
+            if (!reader?.getWritingHandoff || !dependencies.seriesValidator)
+              return jsonError(503, 'GITHUB_API_FAILED', '目前無法核對寫作進度。');
+            const [post, series, record] = await Promise.all([
+              reader.getPost(slug), reader.getSeries(seriesSlug), reader.getWritingHandoff(seriesSlug),
+            ]);
+            if (!post || post.slug !== slug || post.baseBlobSha !== expectedBlobSha ||
+                post.baseCommitSha !== expectedBaseCommitSha || series?.baseCommitSha !== expectedBaseCommitSha)
+              return jsonError(409, 'ARTICLE_CONFLICT', '文章或系列已更新，請重新開啟後確認。');
+            const manifest = YAML.parse(series.source) as SeriesManifestInput;
+            const update = record && advanceWriting(manifest, slug, record.content);
+            if (!record || !update || manifest.slug !== seriesSlug || series.slug !== seriesSlug ||
+                !post.series.some(member => member.slug === seriesSlug) || post.frontmatter.series !== seriesSlug ||
+                post.status !== 'draft' || !post.body.trim())
+              return jsonError(409, 'SERIES_CONFLICT', '請確認草稿正文、篇序和交接進度一致。');
+            const validated = await dependencies.seriesValidator.validateAndSerialize(update.manifest);
+            if (validated.path !== series.path) throw new InvalidSeriesError(['系列路徑不一致']);
+            const files = [
+              { path: series.path, expectedBlobSha: series.baseBlobSha, source: validated.yaml },
+              { path: `docs/editorial/${seriesSlug}/progress-and-handoff.md`, expectedBlobSha: record.sha, source: update.handoff },
+            ];
+            if (dependencies.releases)
+              await dependencies.releases.queue.assertSeriesWrites(await dependencies.releases.git.snapshot(), files);
+            const saved = await dependencies.githubWrites.save({expectedBaseCommitSha, message: `Confirm writing for ${slug}`, files});
+            return Response.json({commitSha: saved.commitSha, writingFinalized: update.count});
+          }
           if ('newSlug' in payload) {
             if (
               typeof payload.newSlug !== 'string' ||

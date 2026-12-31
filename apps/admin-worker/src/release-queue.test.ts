@@ -631,3 +631,31 @@ test('started series refuses manifest deletion and identity rename but permits t
   await assert.rejects(() => queue.assertSeriesWrites(s, [{ path, source: JSON.stringify({ slug: 'renamed', sections }) }]), /STARTED_SERIES_ORDER_LOCKED/);
   await queue.assertSeriesWrites(s, [{ path, source: JSON.stringify({ slug: 's', title: 'Updated', sections }) }]);
 });
+
+test('未授權與開始前撤回均不安排系列，獨立文章照常排隊', async () => {
+  const {queue} = setup();
+  const s = snapshot(2);
+  s.posts.push(post('solo'));
+  delete s.series[0].releaseAuthorized;
+  assert.deepEqual((await queue.ingest(s)).plan.map(p=>p.slug), ['solo']);
+  s.series[0].releaseAuthorized = true;
+  const approved = await queue.ingest({...s, revision:'approved'});
+  assert.deepEqual(approved.plan.map(p=>p.slug), ['solo','p0','p1']);
+  s.series[0].releaseAuthorized = false;
+  assert.deepEqual((await queue.ingest({...s, revision:'withdrawn'})).plan.map(p=>p.slug), ['solo']);
+});
+
+test('已有有效公開驗證的連載能沿用舊設定接續', async () => {
+  const {queue,time} = setup();
+  const s = snapshot(2);
+  await queue.ingest(s);
+  time('2026-10-11T23:05:00Z');
+  const first = await queue.acquire(s,true);
+  assert.ok(first);
+  await queue.record(first.id,first.lease,{state:'verified-public'},'public-confirmed');
+  s.posts[0].status='published';
+  s.posts[0].publishedAt=first.slot;
+  s.series[0].sections[0].posts[0].status='published';
+  delete s.series[0].releaseAuthorized;
+  assert.deepEqual((await queue.ingest({...s,revision:'legacy'})).plan.map(p=>p.slug),['p1']);
+});

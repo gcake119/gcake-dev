@@ -6,7 +6,7 @@ export async function reviewManualPublication(
   request:(path:string,body:Record<string,unknown>)=>Promise<unknown>,
   confirm:(message:string)=>Promise<boolean>,
 ):Promise<ReleaseRecord|undefined> {
-  if(!post.saved || post.dirty || post.status!=='ready')throw new Error('請先儲存並定稿目前內容，再預覽立即發布。');
+  if(!post.saved || post.dirty || post.status!=='ready')throw new Error('請先儲存並標記待發布，再預覽立即發布。');
   const preview=await request('/api/v1/releases/manual-preview',{slug:post.slug}) as Preview;
   if(preview.slug!==post.slug || typeof preview.title!=='string' || !Number.isInteger(preview.version) || typeof preview.revision!=='string')
     throw new Error('發布預覽不完整，尚未提交發布。');
