@@ -1,5 +1,6 @@
 import type { DeploymentObservation, PostSource, PostSummary, SaveContentRequest, SeriesSource } from '@gcake/admin-contract';
 import YAML from 'yaml';
+import { writingOverview } from './series-validation.js';
 import type { ReleaseSnapshot } from './release-queue.js';
 import {
   RepositoryConflictError,
@@ -509,29 +510,43 @@ export class GitHubAppReadClient {
       baseCommitSha: snapshot.commitSha,
     };
   }
-  async listSeries(): Promise<readonly SeriesSource[]> {
+  async listSeries(includeWriting = false): Promise<readonly SeriesSource[]> {
     const snapshot = await this.#snapshot();
     const entries = snapshot.tree.filter((entry) => entry.type === 'blob' && /^src\/content\/series\/[^/]+\.ya?ml$/.test(entry.path));
     return Promise.all(entries.map(async (entry) => {
       const slug = slugFromPath(entry.path);
       const source = await this.#readBlob(entry.sha);
-      return {
+      const detail = {
         slug, ...seriesSummary(source, slug), path: entry.path, source,
         baseBlobSha: entry.sha, baseCommitSha: snapshot.commitSha,
       };
+      return includeWriting ? this.withWritingProgress(snapshot, detail) : detail;
     }));
   }
-  async getSeries(slug: string): Promise<SeriesSource | undefined> {
+  async getSeries(slug: string, includeWriting = false): Promise<SeriesSource | undefined> {
     const snapshot = await this.#snapshot();
     const entry = snapshot.tree.find((candidate) => candidate.type === 'blob'
       && /^src\/content\/series\/[^/]+\.ya?ml$/.test(candidate.path)
       && slugFromPath(candidate.path) === slug);
     if (!entry) return undefined;
     const source = await this.#readBlob(entry.sha);
-    return {
-      slug, ...seriesSummary(source, slug), path: entry.path, source,
+    const summary = seriesSummary(source, slug);
+    const detail = { slug, ...summary, path: entry.path, source,
       baseBlobSha: entry.sha, baseCommitSha: snapshot.commitSha,
     };
+    return includeWriting ? this.withWritingProgress(snapshot, detail) : detail;
+  }
+  async getWritingHandoff(slug: string, snapshot?: RepositorySnapshot) {
+    const entry = (snapshot ?? await this.#snapshot()).tree.find(file => file.type === 'blob' &&
+      file.path === `docs/editorial/${slug}/progress-and-handoff.md`);
+    if (entry) return { sha: entry.sha, content: await this.#readBlob(entry.sha) };
+  }
+  private async withWritingProgress(snapshot: RepositorySnapshot, detail: SeriesSource): Promise<SeriesSource> {
+    // A missing editorial record must not prevent editing the series.
+    const record = await this.getWritingHandoff(detail.slug, snapshot).catch(() => undefined);
+    const overview = record && writingOverview(record.content);
+    if (!overview || overview.count > detail.postCount) return detail;
+    return { ...detail, writingFinalized: overview.count };
   }
   /** Observe artifact identity, not the pre-publication workflow trigger SHA. */
   private async pagesDelivery(commitSha?: string): Promise<{observation: DeploymentObservation; runId: number; conclusion: unknown} | undefined> {

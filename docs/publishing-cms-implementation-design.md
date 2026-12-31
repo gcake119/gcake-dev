@@ -1365,3 +1365,9 @@ Before writing production code, Codex should:
 ### 2026-10-16 Series CRUD integration boundary
 
 The existing release queue remains authoritative. All Series create/update/rename/delete writes pass `assertSeriesWrites` before Git writes and refresh the queue after a successful commit. A series with a published member or durable release record cannot be renamed, deleted, or reordered. Display-name-only edits remain allowed; conflicts preserve the local draft. The Admin disables identity rename and deletion for a started series, with the server enforcing the same rule. Generic article save requires article source and cannot be used to delete a post or series without the explicit lifecycle confirmation. ReleaseGit publication writes still require source and cannot delete content. Deployment and formal runtime adoption are separate owner operations.
+
+### 寫作工作台與連載授權
+
+工作台依系列企劃與交接紀錄顯示定稿數。已確認 10 篇時，只有篇序、上一篇和企劃一致才可直接接續第 11 篇。既有文章沿用原始路徑和版本保護。確認寫作定稿只更新系列清冊及交接，不授權發布。標記待發布後重新讀取系列，連載仍依主線既有授權規則。未提供網站預覽服務時保留編輯器即時預覽。
+
+基準 1f2c1f0。交接數量矛盾的測試曾錯誤開稿，補上篇序與前篇檢查後，series-editor.test.ts 十項通過，獨立複核確認跳篇與前篇錯誤均拒絕。Chrome 1280 與 390 像素以隔離資料確認進度、下一篇、預覽與並排，未呼叫正式發布服務。正式核對須留意登入後讀取發布佇列會更新資料，不能當作純讀取。

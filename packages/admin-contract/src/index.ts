@@ -104,6 +104,7 @@ export type SessionResponse = {
 } | {
   readonly authenticated: true;
   readonly user: AuthenticatedUser;
+  readonly websitePreviewAvailable?: boolean;
   readonly csrfToken: string;
 };
 
@@ -138,6 +139,7 @@ export interface PostSeriesMembership {
 }
 
 export interface SeriesSource {
+  readonly writingFinalized?: number;
   readonly slug: string;
   readonly title: string;
   readonly postCount: number;
@@ -226,6 +228,7 @@ export function isSessionResponse(value: unknown): value is SessionResponse {
   const candidate = value as Record<string, unknown>;
   if (candidate.authenticated === false) return true;
   if (candidate.authenticated !== true || typeof candidate.csrfToken !== 'string') return false;
+  if (candidate.websitePreviewAvailable !== undefined && typeof candidate.websitePreviewAvailable !== 'boolean') return false;
   const user = candidate.user;
   if (typeof user !== 'object' || user === null) return false;
   const identity = user as Record<string, unknown>;

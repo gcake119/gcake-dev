@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCmsSession, InMemorySessionStore } from './auth';
 import { RepositoryConflictError } from './git-writes';
-import { InvalidSeriesError } from './series-validation';
+import { advanceWriting, InvalidSeriesError } from './series-validation';
 import {
   createPhase1Handler,
   type GitHubContentWriter,
+  type GitHubContentReader,
   type OAuthClient,
   type SeriesWriteValidator,
 } from './router';
@@ -24,6 +25,7 @@ async function handler(
       yaml: `slug: ${manifest.slug}\n`,
     }),
   },
+  reader?: GitHubContentReader,
 ) {
   const sessions = new InMemorySessionStore();
   await createCmsSession({ githubUserId: '119', login: 'gcake119' }, sessions, {
@@ -35,7 +37,7 @@ async function handler(
     oauth: noOAuth,
     sessions,
     githubWrites: writer,
-    github: { listPosts: async () => [], getPost: async () => undefined, listSeries: async () => [], getSeries: async (slug) => ['missing', 'agent-workflows', 'new-series'].includes(slug) ? undefined : ({ slug, title: slug, postCount: 0, path: `src/content/series/${slug}.yaml`, source: '', baseBlobSha: 'blob', baseCommitSha: 'base' }), getLatestDeployment: async () => undefined },
+    github: reader ?? { listPosts: async () => [], getPost: async () => undefined, listSeries: async () => [], getSeries: async (slug) => ['missing', 'agent-workflows', 'new-series'].includes(slug) ? undefined : ({ slug, title: slug, postCount: 0, path: `src/content/series/${slug}.yaml`, source: '', baseBlobSha: 'blob', baseCommitSha: 'base' }), getLatestDeployment: async () => undefined },
     seriesValidator,
     allowedGitHubUserIds: new Set(['119']),
     oauthStateSecret: 'secret',
@@ -427,3 +429,66 @@ for (const [method, path] of [['POST', '/series'], ['PUT', '/series/demo'], ['DE
     assert.equal(writes, 0);
   });
 }
+
+test('寫作定稿只一起保存系列與交接，拒絕過期、錯篇、空稿與重複定稿', async () => {
+  const writes: Parameters<GitHubContentWriter['save']>[0][] = [];
+  const posts = [{slug:'one',status:'draft',workingTitle:'首篇'}, {slug:'two',status:'planned',workingTitle:'下篇'}];
+  const manifest = {slug:'notes',title:'筆記',editorial:{nextPost:'one'},sections:[{id:'first',posts}]};
+  const article = {slug:'one',title:'首篇',status:'draft',body:'內文',source:'原文',path:'one.md',
+    frontmatter:{series:'notes',status:'draft'},series:[{slug:'notes',title:'筆記',sectionId:'first',position:0}],
+    baseCommitSha:'rev',baseBlobSha:'article'};
+  let count = 0;
+  const handle = await handler({
+    save: async input => { writes.push(input); return {commitSha:'new',paths:input.files.map(f=>f.path)}; },
+    deletePost: async () => ({kind:'confirmation-required'}),
+  }, {validateAndSerialize: data => ({path:'src/content/series/notes.yaml',yaml:JSON.stringify(data)})}, {
+    listPosts:async()=>[],listSeries:async()=>[],getLatestDeployment:async()=>undefined,
+    getPost:async()=>article,
+    getSeries:async()=>({slug:'notes',title:'筆記',source:JSON.stringify(manifest),postCount:posts.length,
+      path:'src/content/series/notes.yaml',baseCommitSha:'rev',baseBlobSha:'series'}),
+    getWritingHandoff:async()=>({sha:'record',content:`## 目前總覽\n- 已討論並正式定稿：${count} 篇。\n- 下一篇：第 1 篇〈首篇〉\n## 歷史\n- 已討論並正式定稿：0 篇。`}),
+  });
+  const send = (revision='rev') => handle(new Request('https://admin.test/api/v1/posts/one',{
+    method:'POST',headers:{cookie:'gcake_session=session','x-csrf-token':'csrf','content-type':'application/json'},
+    body:JSON.stringify({action:'confirm-writing',expectedBaseCommitSha:revision,expectedBlobSha:'article',seriesSlug:'notes'}),
+  }));
+  assert.equal((await send()).status,200);
+  assert.deepEqual(writes[0].files.map(f=>[f.path,f.expectedBlobSha]),[
+    ['src/content/series/notes.yaml','series'],['docs/editorial/notes/progress-and-handoff.md','record']]);
+  assert.ok(writes[0].files[0].source);
+  assert.ok(writes[0].files[1].source);
+  const updated = JSON.parse(writes[0].files[0].source);
+  assert.deepEqual(updated.editorial,{currentPost:'one',nextPost:'two'});
+  assert.equal(updated.sections[0].posts[0].status,'draft');
+  assert.match(writes[0].files[1].source,/正式定稿：1 篇。.*第 2 篇〈下篇〉.*## 歷史\n- 已討論並正式定稿：0 篇。/s);
+  assert.match(writes[0].files[1].source,/第 2 篇啟動.*待補/s);
+  assert.equal((await send('old')).status,409);
+  posts[0].workingTitle='錯篇';
+  assert.equal((await send()).status,409);
+  posts[0].workingTitle='首篇';
+  count=1;
+  assert.equal((await send()).status,409);
+  count=0;
+  manifest.editorial.nextPost='two';
+  assert.equal((await send()).status,409);
+  manifest.editorial.nextPost='one';
+  article.body=' ';
+  assert.equal((await send()).status,409);
+  assert.equal(writes.length,1);
+  article.body='內文';
+  posts.pop();
+  assert.equal((await send()).status,200);
+  assert.ok(writes[1].files[0].source);
+  assert.ok(writes[1].files[1].source);
+  assert.deepEqual(JSON.parse(writes[1].files[0].source).editorial,{currentPost:'one'});
+  assert.match(writes[1].files[1].source,/全系列已定稿/);
+});
+
+test('第 2 篇起必須能核對上一篇，保留歷史啟動提示與發布限制', () => {
+  const record = '## 目前總覽\n- 已討論並正式定稿：1 篇。\n- 下一篇：第 2 篇〈第二題〉\n- 發布狀態：第 1 篇正文與 manifest 均為 draft。沒有開始連載授權。\n## 第 2 篇啟動\n原始提示';
+  const manifest = {slug:'notes',title:'筆記',status:'planned',editorial:{nextPost:'two'},
+    sections:[{id:'s',title:'章',status:'planned' as const,posts:[{slug:'one',status:'draft' as const},{slug:'two',status:'planned' as const,workingTitle:'第二題'}]}]};
+  assert.equal(advanceWriting(manifest,'two',record),undefined);
+  const updated = advanceWriting({...manifest,editorial:{...manifest.editorial,currentPost:'one'}},'two',record);
+  assert.match(updated!.handoff,/沒有開始連載授權。.*原始提示.*全系列已定稿/s);
+});

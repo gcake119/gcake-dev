@@ -43,6 +43,8 @@ import {
   moveSeriesPost,
   moveSeriesSection,
   parseSeriesManifest,
+  seriesOverview, seriesOrdinal,
+  nextWritingTarget,
   removeEmptySeriesSection,
   serializeSeriesManifest,
   seriesDeleteConfirmation,
@@ -51,7 +53,7 @@ import {
   updateSeriesMetadata,
   updateSeriesSection,
 } from './series-editor';
-import { createStandaloneSource, filterPostsBySeries, standalonePosts, updatePostTitle } from './post-series';
+import { createDraftSource, filterPostsBySeries, standalonePosts, updatePostTitle } from './post-series';
 import { requestSlugSuggestion } from './slug-suggestion';
 
 import ReleaseQueuePanel from './ReleaseQueuePanel.vue';
@@ -60,21 +62,28 @@ import IndexStatusPanel from './IndexStatusPanel.vue';
 import { iconPaths } from '../../../src/components/icon-paths';
 import { reviewManualPublication } from './manual-release';
 import type { QueueView } from '@gcake/admin-contract';
-import { releaseLabel, releaseEstimate, eligibilityReason, seriesProgress } from './release-presentation';
+import { releaseLabel, scheduleStatus, seriesHold, seriesProgress } from './release-presentation';
 
 type ViewState = 'loading' | 'signed-out' | 'ready' | 'error';
 type WorkspaceMode = 'overview' | 'post' | 'series';
 
 const releaseQueue = ref<QueueView>();
-const selectedCandidate = computed(() => releaseQueue.value?.items.find((i) => i.slug === selectedPost.value?.slug));
 const selectedSeriesProgress = computed(() => (seriesManifest.value ? seriesProgress(seriesManifest.value) : undefined));
-const selectedSeriesNext = computed(() => releaseQueue.value?.plan.find(p => releaseQueue.value?.items.find(i => i.slug === p.slug)?.seriesSlug === selectedSeries.value?.slug));
+const selectedOverview = computed(() => selectedSeries.value && !seriesDirty.value
+  ? seriesOverview(selectedSeries.value, releaseQueue.value) : undefined);
 const selectedSeriesStarted = computed(() => seriesManifest.value?.sections.some(s => s.posts.some(p => p.status === 'published')) || releaseQueue.value?.releases.some(r => r.seriesSlug === selectedSeries.value?.slug));
 
 const state = ref<ViewState>('loading');
 const session = ref<SessionResponse>({ authenticated: false });
 const posts = ref<readonly PostSummary[]>([]);
 const series = ref<readonly SeriesSource[]>([]);
+const seriesCards = computed(() => series.value.map(item => ({...item, ...seriesOverview(item, releaseQueue.value)})));
+const writingSeries = computed(() => series.value.filter(item => item.writingFinalized != null)
+  .sort((a, b) => Number(a.writingFinalized === a.postCount) - Number(b.writingFinalized === b.postCount))
+  .slice(0, 2).map(item => {
+    const target = nextWritingTarget(item);
+    return { ...item, target, nextWriting: target ? `第 ${target.number} 篇・${target.title}` : undefined };
+  }));
 const deployment = ref<DeploymentObservation>();
 const message = ref('');
 const dark = ref(false);
@@ -122,11 +131,27 @@ function resolveRecovery(): void {
   else void copyOldDraft();
 }
 const selectedPost = ref<PostSource>();
+const currentWriting = computed(() => {
+  const post = selectedPost.value;
+  if (!post || post.status !== 'draft') return;
+  for (const member of post.series) {
+    const item = series.value.find(row => row.slug === member.slug);
+    if (item?.writingFinalized == null) continue;
+    const target = nextWritingTarget(item);
+    if (target?.slug === post.slug && target.number === item.writingFinalized + 1) return target;
+  }
+});
+const plannedDraft = computed(() => !selectedPost.value?.baseBlobSha && Boolean(selectedPost.value?.series.length));
 const selectedSeries = ref<SeriesSource>();
 const seriesManifest = ref<AdminSeriesManifest>();
 const seriesDirty = ref(false);
 const seriesMessage = ref('');
 const seriesFilter = ref('all');
+const articleQuery = ref('');
+const articleSubstack = ref<InstanceType<typeof SubstackStatusPanel>>();
+const publicationOpen = ref(false);
+const websitePreviewAvailable = computed(() => session.value.authenticated && session.value.websitePreviewAvailable === true);
+const websitePreviewOpen = ref(false);
 const newSeriesTitle = ref('');
 const newSeriesSlug = ref('');
 const newPostTitle = ref('');
@@ -146,8 +171,23 @@ const splitRatio = ref(50);
 const syncScroll = ref(true);
 const editorMessage = ref('');
 const manualPublishing=ref(false);
-const formalPreview = ref<PreviewJob>();
-const formalPreviewMessage = ref('');
+const previewRequest = ref<{ post: PostSource; draft: string; job?: PreviewJob; message: string }>();
+const currentPreview = computed(() => {
+  const request = previewRequest.value;
+  return request && request.post === selectedPost.value && request.draft === editorSource.value ? request : undefined;
+});
+const formalPreview = computed(() => currentPreview.value?.job);
+const formalPreviewMessage = computed(() => currentPreview.value?.message);
+watch(selectedPost, () => {
+  publicationOpen.value = false;
+  websitePreviewOpen.value = false;
+});
+async function revealSection(section: 'publishing' | 'preview') {
+  if (section === 'publishing') publicationOpen.value = true;
+  else websitePreviewOpen.value = true;
+  await nextTick();
+  document.getElementById(section === 'publishing' ? 'publishing-title' : 'website-preview')?.scrollIntoView({block:'center'});
+}
 const publicationStates = ref<readonly PublicationTargetState[]>([]);
 const publicationMessage = ref('');
 const pagesStatus = ref<PagesPublicationStatus>();
@@ -181,7 +221,36 @@ const activeSchedule = computed(() => {
     return undefined;
   }
 });
-const filteredPosts = computed(() => filterPostsBySeries(posts.value, seriesFilter.value));
+const filteredPosts = computed(() => filterPostsBySeries(posts.value, seriesFilter.value, articleQuery.value));
+const localDrafts = computed(() => {
+  const slugs = new Set<string>();
+  if (workspaceMode.value !== 'overview') return slugs;
+  const prefix = 'gcake:draft:gcake119/gcake-dev:';
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(prefix)) slugs.add(key.slice(prefix.length).split(':')[0]);
+    }
+  } catch {
+    // Browsers can disable device storage. The article list is still usable.
+  }
+  return slugs;
+});
+const articleSchedule = computed(() => {
+  const post = selectedPost.value;
+  if (!post || post.status === 'published') return;
+  if (post.status === 'draft') {
+    const hold = seriesHold(releaseQueue.value,post.series[0]?.slug);
+    return hold ?? '尚未標記待發布';
+  }
+  const status = scheduleStatus(releaseQueue.value,post.slug);
+  return status.time ?? status.label;
+});
+function listStatus(post: PostSummary) {
+  if (post.status !== 'ready' && !releaseQueue.value?.releases.some(row => row.slug === post.slug && !row.unlockedAt))
+    return contentStatusLabel(post.status);
+  const status = scheduleStatus(releaseQueue.value,post.slug);
+  return status.time ?? status.label;
+}
 const availableStandalonePosts = computed(() => {
   const candidates = standalonePosts(posts.value, series.value);
   const pending = new Set(seriesManifest.value?.sections.flatMap((section) => section.posts.map((post) => post.slug)) ?? []);
@@ -402,18 +471,27 @@ async function setEditorView(view: EditorView): Promise<void> {
   if (previewElement.value && view !== 'markdown') previewElement.value.scrollTop = previewScroll;
 }
 
+function draftKey(post: PostSource) {
+  if (!post.baseBlobSha && post.series.length) {
+    return `gcake:series-draft:gcake119/gcake-dev:${post.series[0].slug}:${post.slug}`;
+  }
+  return `gcake:draft:gcake119/gcake-dev:${post.slug}:${post.baseBlobSha}`;
+}
+
 async function openPost(slug: string): Promise<void> {
   if (workspaceMode.value === 'overview') overviewScroll.value = window.scrollY;
   try {
     const post = await readJson<PostSource>(`/api/v1/posts/${slug}`);
+    if (post.slug !== selectedPost.value?.slug) editorView.value = 'markdown';
     selectedPost.value = post;
+    message.value = '';
     savedAt.value = '';
     editorTitle.value = post.title;
     editorSlug.value = post.slug;
     sourcePosition = { start: 0, end: 0, scroll: 0 };
     previewScroll = 0;
     editorSlugSuggestionMessage.value = '';
-    const key = `gcake:draft:gcake119/gcake-dev:${slug}:${post.baseBlobSha}`;
+    const key = draftKey(post);
     const draft = localStorage.getItem(key);
     const prefix = `gcake:draft:gcake119/gcake-dev:${slug}:`;
     const staleKey = Object.keys(localStorage).find((candidate) => candidate.startsWith(prefix) && candidate !== key);
@@ -440,13 +518,28 @@ async function openPost(slug: string): Promise<void> {
     window.scrollTo({ top: 0 });
   } catch (error) {
     editorMessage.value = error instanceof Error ? error.message : '無法開啟文章。';
+    if (workspaceMode.value === 'overview') message.value = '文章載入失敗，請重新開啟。';
   }
 }
 
-function createPost(): void {
-  const slug = newPostSlug.value.trim();
-  const title = newPostTitle.value.trim();
-  const baseCommitSha = posts.value[0]?.commitSha ?? series.value[0]?.baseCommitSha;
+function writeNext(seriesSlug: string) {
+  const item = writingSeries.value.find(row => row.slug === seriesSlug);
+  if (!item?.target || item.writingFinalized === item.postCount) return;
+  const target = item.target;
+  const existing = posts.value.find(post => post.slug === target.slug);
+  if (existing?.series.some(member => member.slug === seriesSlug)) return openPost(target.slug);
+  if (existing || target.status !== 'planned') {
+    message.value = '無法確認這篇文章的系列歸屬，請重新載入後再試。';
+    return;
+  }
+  overviewScroll.value = window.scrollY;
+  createPost(target);
+}
+
+function createPost(target?: ReturnType<typeof nextWritingTarget>): void {
+  const slug = target?.slug ?? newPostSlug.value.trim();
+  const title = target?.title ?? newPostTitle.value.trim();
+  const baseCommitSha = target?.baseCommitSha ?? posts.value[0]?.commitSha ?? series.value[0]?.baseCommitSha;
   if (!title || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) {
     message.value = '請輸入標題，網址代稱只使用小寫英文、數字與連字號。';
     return;
@@ -462,23 +555,26 @@ function createPost(): void {
   recoveryPost.value = undefined;
   recoveryConflict.value = undefined;
   recoveryAction.value = 'copy';
-  const source = createStandaloneSource(title);
+  const source = createDraftSource(title, target?.membership.slug);
+  const path = target ? `src/content/posts/${target.membership.slug}/${slug}.md` : `src/content/posts/${slug}.md`;
   selectedPost.value = {
     slug,
-    path: `src/content/posts/${slug}.md`,
+    path,
     title,
     status: 'draft',
     source,
-    frontmatter: { title, status: 'draft', topics: [], distribution: { mode: 'full' } },
+    frontmatter: { title, ...(target ? { series: target.membership.slug } : {}), status: 'draft', topics: [], distribution: { mode: 'full' } },
     body: '',
-    series: [],
+    series: target ? [target.membership] : [],
     baseCommitSha,
   };
   editorTitle.value = title;
   editorSlug.value = slug;
   editorSlugSuggestionMessage.value = '';
-  editorSource.value = source;
-  editorMessage.value = '已建立無系列文章草稿；按下「儲存文章」才會保存。';
+  editorView.value = 'markdown';
+  const draft = target ? localStorage.getItem(draftKey(selectedPost.value)) : null;
+  editorSource.value = draft ?? source;
+  editorMessage.value = draft ? '已復原這份暫存；尚未儲存文章。' : target ? '已帶入系列企劃，尚未儲存文章。' : '已建立無系列文章草稿；按下「儲存文章」才會保存。';
   scheduleDate.value = '';
   scheduleTime.value = '09:00';
   resetPublicationEvidence();
@@ -581,6 +677,7 @@ async function openSeries(slug: string): Promise<void> {
     window.scrollTo({ top: 0 });
   } catch (error) {
     seriesMessage.value = error instanceof Error ? error.message : '無法開啟系列。';
+    if (workspaceMode.value === 'overview') message.value = '無法開啟系列，請稍後再試。';
   }
 }
 
@@ -702,8 +799,9 @@ function applySchedule(): void {
 }
 
 async function requestFormalPreview(): Promise<void> {
-  if (!selectedPost.value || !session.value.authenticated) return;
-  formalPreviewMessage.value = '正在準備目前內容的網站預覽…';
+  if (!websitePreviewAvailable.value || !selectedPost.value || !session.value.authenticated) return;
+  previewRequest.value = { post: selectedPost.value, draft: editorSource.value, message: '正在準備目前內容的網站預覽…' };
+  const request = previewRequest.value;
   try {
     const response = await fetch('/api/v1/previews', {
       method: 'POST', credentials: 'same-origin',
@@ -714,13 +812,17 @@ async function requestFormalPreview(): Promise<void> {
       }),
     });
     const result = await response.json() as PreviewJob | ApiErrorResponse;
+    if (currentPreview.value !== request) return;
     if (!response.ok) throw new Error((result as ApiErrorResponse).error.message);
-    formalPreview.value = result as PreviewJob;
-    formalPreviewMessage.value = formalPreview.value.status === 'ready'
-      ? `網站預覽已完成，將於 ${new Date(formalPreview.value.expiresAt).toLocaleString('zh-TW')} 到期。`
-      : `網站預覽：${previewStatusLabel(formalPreview.value.status)}`;
+    request.job = result as PreviewJob;
+    request.message = request.job.status === 'ready'
+      ? `網站預覽已完成，將於 ${new Date(request.job.expiresAt).toLocaleString('zh-TW')} 到期。`
+      : `網站預覽：${previewStatusLabel(request.job.status)}`;
   } catch (error) {
-    formalPreviewMessage.value = `${error instanceof Error ? error.message : '正式預覽失敗。'} 請重新載入文章後再試。`;
+    if (currentPreview.value !== request) return;
+    request.message = `${error instanceof Error ? error.message : '正式預覽失敗。'} 請重新載入文章後再試。`;
+  } finally {
+    if (previewRequest.value === request && !currentPreview.value) previewRequest.value = undefined;
   }
 }
 
@@ -738,6 +840,45 @@ async function publishNow():Promise<void> {
     if(result){await openPost(post.slug);editorMessage.value=`${result.state==='awaiting-verification'?'已提交目前內容，等待網站更新與公開確認。':result.state==='verified-public'?'原發布已確認公開。':'原發布結果仍需核對，請不要重新發布。'}`;}
   } catch(error){editorMessage.value=error instanceof Error?error.message:'發布結果尚未確認，請核對原紀錄。';}
   finally {manualPublishing.value=false;}
+}
+
+async function confirmWriting(): Promise<void> {
+  const post = selectedPost.value;
+  const target = currentWriting.value;
+  if (!session.value.authenticated || !post?.baseBlobSha || !target || saving.value ||
+      manualPublishing.value || articleDirty.value || recoveryConflict.value) return;
+  if (!await confirm({
+    title: `確認第 ${target.number} 篇〈${post.title}〉寫作定稿？`,
+    description: '只更新系列寫作進度與交接紀錄。文章仍是草稿，不會排程或發布。',
+    confirmLabel: '確認定稿', cancelLabel: '取消',
+  })) return;
+  if (selectedPost.value !== post || articleDirty.value || recoveryConflict.value || saving.value) return;
+  saving.value = true;
+  try {
+    const seriesSlug = target.membership.slug;
+    const response = await fetch(`/api/v1/posts/${post.slug}`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': session.value.csrfToken },
+      body: JSON.stringify({ action: 'confirm-writing', seriesSlug,
+        expectedBaseCommitSha: post.baseCommitSha, expectedBlobSha: post.baseBlobSha }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      editorMessage.value = result.error?.message ?? '無法確認定稿，請重新查核系列進度。';
+      return;
+    }
+    const updated = await readJson<SeriesSource>(`/api/v1/series/${seriesSlug}`);
+    if (updated.slug !== seriesSlug || updated.baseCommitSha !== result.commitSha ||
+        updated.writingFinalized !== target.number) throw new Error('WRITING_READBACK_MISMATCH');
+    series.value = series.value.map(item => item.slug === seriesSlug ? updated : item);
+    if (selectedPost.value !== post) return;
+    selectedPost.value = { ...post, baseCommitSha: updated.baseCommitSha };
+    editorMessage.value = `寫作已定稿 ${updated.writingFinalized}／${updated.postCount} 篇。文章仍是草稿，未安排發布。`;
+  } catch {
+    editorMessage.value = '無法確認定稿結果，請重新載入工作台核對進度，先不要重送。';
+  } finally {
+    saving.value = false;
+  }
 }
 
 async function finalizePost(): Promise<void> {
@@ -759,13 +900,26 @@ async function finalizePost(): Promise<void> {
       }),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error?.message ?? '定稿未完成。');
-    await openPost(selectedPost.value.slug);
-    const queue = await readJson<QueueView>('/api/v1/releases');
-    releaseQueue.value = queue;
-    editorMessage.value = '文章已儲存並定稿；公開結果仍需另外確認。';
+    if (!response.ok) throw new Error(result.error?.message ?? '未能標記待發布。');
+    const slug = selectedPost.value.slug;
+    await Promise.all([openPost(slug), releasePanel.value?.load()]);
+    const updated = selectedPost.value;
+    if (updated.slug !== slug || updated.status !== 'ready') {
+      editorMessage.value = '請重新載入，確認待發布標記與排程。';
+      return;
+    }
+    posts.value = posts.value.map(row => row.slug === slug ? { ...row, status: updated.status, title: updated.title } : row);
+    const refreshed = await Promise.all(updated.series.map(async member => {
+      const item = await readJson<SeriesSource>(`/api/v1/series/${member.slug}`).catch(() => undefined);
+      return item?.slug === member.slug && item.baseCommitSha === updated.baseCommitSha ? item : undefined;
+    }));
+    series.value = series.value.map(item => refreshed.find(row => row?.slug === item.slug) ?? item);
+    if (selectedPost.value !== updated) return;
+    editorMessage.value = refreshed.includes(undefined)
+      ? '已標記待發布，系列狀態仍待確認。請重新載入查看，不必再次標記。'
+      : '已標記待發布，尚未確認公開。';
   } catch (e) {
-    editorMessage.value = e instanceof Error ? e.message : '定稿未完成。';
+    editorMessage.value = e instanceof Error ? e.message : '未能標記待發布。';
   } finally { saving.value = false; }
 }
 
@@ -895,7 +1049,11 @@ async function saveToGit(): Promise<void> {
         expectedBaseCommitSha: selectedPost.value.baseCommitSha,
         message: `${selectedPost.value.baseBlobSha ? 'Update' : 'Create'} ${savedSlug}`,
         files: [
-          { path: `src/content/posts/${savedSlug}.md`, ...(selectedPost.value.baseBlobSha ? { expectedBlobSha: selectedPost.value.baseBlobSha } : {}), source: savedSource },
+          {
+            path: wasNew && !plannedDraft.value ? `src/content/posts/${savedSlug}.md` : selectedPost.value.path,
+            ...(selectedPost.value.baseBlobSha ? { expectedBlobSha: selectedPost.value.baseBlobSha } : {}),
+            source: savedSource,
+          },
           ...(seriesDirty.value && selectedSeries.value && seriesManifest.value
             ? [{
                 path: selectedSeries.value.path,
@@ -918,7 +1076,7 @@ async function saveToGit(): Promise<void> {
       return;
     }
     if (!response.ok) throw new Error(result.error?.message ?? '無法儲存至 Git。');
-    const savedDraftKey = `gcake:draft:gcake119/gcake-dev:${selectedPost.value.slug}:${selectedPost.value.baseBlobSha}`;
+    const savedDraftKey = draftKey(selectedPost.value);
     localStorage.removeItem(savedDraftKey);
     seriesDirty.value = false;
     const cleanupResults = await Promise.all(cleanupCandidates.map(async (record) => ({
@@ -969,7 +1127,7 @@ async function requestDelete(): Promise<void> {
 
 function autosaveDraft(): void {
   if (!selectedPost.value) return;
-  const key = `gcake:draft:gcake119/gcake-dev:${selectedPost.value.slug}:${selectedPost.value.baseBlobSha}`;
+  const key = draftKey(selectedPost.value);
   localStorage.setItem(key, editorSource.value);
   editorMessage.value = '已暫存到這台裝置的目前瀏覽器；尚未儲存文章。';
 }
@@ -1052,6 +1210,7 @@ async function actOnAdminView(action: AgentAction, value: string, bridge: Return
   if (action === 'timeline') {
     if (overviewSection.value !== 'publishing' || releasePanel.value?.tab !== '執行紀錄' ||
       !releaseQueue.value?.releases.some(record => record.id === value)) return unavailable;
+    releasePanel.value.openTools();
     return await releasePanel.value.showDetail(value) ? { ok: true, id: value } : unavailable;
   }
 
@@ -1059,6 +1218,10 @@ async function actOnAdminView(action: AgentAction, value: string, bridge: Return
   if (isFilter
     ? overviewSection.value !== 'articles' || (value !== 'all' && value !== 'standalone' && !series.value.some(item => item.slug === value))
     : overviewSection.value !== 'publishing' || !['預計發布', '執行紀錄', '需處理'].includes(value)) return unavailable;
+  if (!isFilter) {
+    releasePanel.value?.openTools();
+    await nextTick();
+  }
   const label = isFilter ? '依系列篩選' : '查看內容';
   const control = bridge.snapshot().find(item => item.component === 'select' && item.label === label && !item.offPage && !item.disabled);
   if (!control) return unavailable;
@@ -1162,12 +1325,12 @@ onMounted(() => {
         </section>
         <ReleaseQueuePanel ref="releasePanel" v-if="session.authenticated" v-show="workspaceMode === 'overview' && overviewSection !== 'series'"
           :csrf-token="session.csrfToken" :compact="overviewSection !== 'publishing'" :series-titles="Object.fromEntries(series.map(item => [item.slug, item.title]))"
+          :writing-series="writingSeries" @view-series="openSeries" @write-next="writeNext"
           @loaded="releaseQueue = $event" @view-publishing="selectOverview('publishing')" />
         <section v-if="workspaceMode === 'overview'" class="content-overview">
           <article v-if="overviewSection === 'articles'" class="panel posts-panel">
             <header class="panel-heading">
               <div>
-                <p class="eyebrow">內容工作台</p>
                 <h1>文章</h1>
                 <p class="muted">{{ filteredPosts.length }} 篇文章</p>
               </div>
@@ -1175,7 +1338,7 @@ onMounted(() => {
                 <Button type="button" class="primary-action" @click="createPostOpen = true">新增文章</Button>
               </div>
             </header>
-            <form v-if="createPostOpen" class="creation-form new-post-form" @submit.prevent="createPost">
+            <form v-if="createPostOpen" class="creation-form new-post-form" @submit.prevent="createPost()">
               <label>
                 <span>文章標題</span>
                 <Input v-model="newPostTitle" type="text" required />
@@ -1197,12 +1360,17 @@ onMounted(() => {
                 <Button class="secondary-action" type="button" @click="createPostOpen = false">取消</Button>
               </div>
             </form>
-            <div class="admin-select-field series-filter">
-              <AdminSelect label="依系列篩選" v-model="seriesFilter">
-                <SelectItem value="all">全部文章</SelectItem>
-                <SelectItem value="standalone">無系列</SelectItem>
-                <SelectItem v-for="item in series" :key="item.slug" :value="item.slug">{{ item.title }}</SelectItem>
-              </AdminSelect>
+            <div class="article-filters">
+              <label class="article-search">搜尋文章
+                <Input type="search" v-model="articleQuery" placeholder="輸入標題、系列或網址代稱" />
+              </label>
+              <div class="admin-select-field series-filter">
+                <AdminSelect label="依系列篩選" v-model="seriesFilter">
+                  <SelectItem value="all">全部文章</SelectItem>
+                  <SelectItem value="standalone">無系列</SelectItem>
+                  <SelectItem v-for="item in series" :key="item.slug" :value="item.slug">{{ item.title }}</SelectItem>
+                </AdminSelect>
+              </div>
             </div>
             <p v-if="message" class="editor-message" aria-live="polite">{{ safeMessage(message) }}</p>
             <ul v-if="filteredPosts.length" class="item-list">
@@ -1210,18 +1378,22 @@ onMounted(() => {
                 <Button class="post-button" type="button" pending-announcement="處理中" @click="openPost(post.slug)">
                   <span>
                     <strong>{{ post.title }}</strong>
+                    <span v-if="localDrafts.has(post.slug)" class="draft-note">此裝置有暫存</span>
                     <small>{{ post.series.length ? post.series.map(item => item.title).join('、') : '無系列' }}</small>
                   </span>
-                  <span class="badge">{{ contentStatusLabel(post.status) }}</span>
+                  <span class="badge">{{ listStatus(post) }}</span>
                 </Button>
               </li>
             </ul>
-            <p v-else class="empty">這個篩選條件目前沒有文章。可以改選其他系列，或新增文章。</p>
+            <p v-else-if="articleQuery?.trim() || seriesFilter !== 'all'" class="empty">
+              沒有符合條件的文章。
+              <Button type="button" class="secondary-action" @click="articleQuery = ''; seriesFilter = 'all'">清除篩選</Button>
+            </p>
+            <p v-else class="empty">目前沒有文章。</p>
           </article>
           <article v-if="overviewSection === 'series'" class="panel">
             <header class="panel-heading">
               <div>
-                <p class="eyebrow">整理寫作脈絡</p>
                 <h1>系列</h1>
                 <p class="muted">{{ series.length }} 組系列</p>
               </div>
@@ -1246,18 +1418,32 @@ onMounted(() => {
             </form>
             <p v-if="message" class="editor-message" role="status">{{ safeMessage(message) }}</p>
             <ul v-if="series.length" class="series-list">
-              <li v-for="item in series" :key="item.slug">
-                <Button type="button" class="post-button" pending-announcement="處理中" @click="openSeries(item.slug)">
-                  <span>
-                    <strong>{{ item.title }}</strong>
-                  </span>
-                  <span class="badge">{{ item.postCount }} 篇</span>
-                </Button>
+              <li v-for="item in seriesCards" :key="item.slug" class="series-card">
+                <h2><a href="#series" @click.prevent="openSeries(item.slug)">{{ item.title }}</a></h2>
+                <div class="series-meter">
+                  <progress v-if="item.postCount && item.writingFinalized != null" :max="item.postCount" :value="item.writingFinalized" :aria-label="item.title + ' 定稿進度'"></progress>
+                  <span v-if="item.writingFinalized != null">已定稿 {{ item.writingFinalized }}／{{ item.postCount }} 篇</span>
+                  <span v-else>共 {{ item.postCount }} 篇 · 定稿進度待確認</span>
+                </div>
+                <dl>
+                  <dt>下一篇寫作</dt><dd>{{ item.next }}</dd>
+                  <dt>部落格發布</dt><dd>{{ item.publication }}</dd>
+                </dl>
+                <details v-if="item.order.length">
+                  <summary>查看篇序（{{ item.postCount }} 篇）</summary>
+                  <ol>
+                    <li v-for="entry in item.order" :key="entry.slug" :class="{ 'next-entry': entry.next }">
+                      <span>{{ entry.number }}</span>
+                      <span>{{ entry.workingTitle || posts.find(post => post.slug === entry.slug)?.title || '未命名文章' }}</span>
+                      <small>{{ entry.next ? '下一篇寫作 · ' : '' }}{{ entry.state }}</small>
+                    </li>
+                  </ol>
+                </details>
               </li>
             </ul>
             <p v-else class="empty">目前沒有系列。新增系列後即可加入文章。</p>
           </article>
-          <SubstackStatusPanel ref="substackPanel" v-if="overviewSection === 'publishing'" :titles="Object.fromEntries(posts.map(post => [post.slug, post.title]))" @select="openPost" />
+          <SubstackStatusPanel ref="substackPanel" :queue="releaseQueue" v-if="overviewSection === 'publishing'" :titles="Object.fromEntries(posts.map(post => [post.slug, post.title]))" @select="openPost" />
           <IndexStatusPanel v-if="overviewSection === 'publishing'" />
           <Collapsible v-if="deploymentStatus && overviewSection === 'publishing'" class="workspace-settings">
             <CollapsibleTrigger>網站更新狀態</CollapsibleTrigger>
@@ -1269,12 +1455,11 @@ onMounted(() => {
         </section>
         <section v-if="workspaceMode === 'series' && selectedSeries && seriesManifest" class="editor-panel workspace-panel series-editor" aria-labelledby="series-editor-title">
           <div class="workspace-navigation">
-            <a href="#series" @click.prevent="closeWorkspace">返回系列清單</a>
+            <a href="#series" @click.prevent="closeWorkspace">{{ overviewSection === 'articles' ? '返回寫作工作台' : '返回系列清單' }}</a>
             <span>{{ seriesDirty ? '有未儲存的修改' : '沒有未儲存的修改' }}</span>
           </div>
           <div class="editor-toolbar">
             <div>
-              <p class="eyebrow">系列編輯</p>
               <h1 id="series-editor-title">{{ seriesManifest.title }}</h1>
             </div>
             <div class="editor-actions" role="group" aria-label="系列主要操作">
@@ -1282,7 +1467,16 @@ onMounted(() => {
               <Button type="button" class="primary-action compact" :disabled="!seriesDirty || saving" pending-announcement="處理中" @click="saveSeries">儲存系列</Button>
             </div>
           </div>
-          <p v-if="selectedSeriesProgress" class="muted">已定稿 {{ selectedSeriesProgress.ready }}／{{ selectedSeriesProgress.total }} 篇；已標記公開 {{ selectedSeriesProgress.published }}／{{ selectedSeriesProgress.total }} 篇。</p>
+          <p v-if="selectedSeriesProgress" class="muted">
+            <span v-if="!seriesDirty && selectedSeries?.writingFinalized != null">寫作已定稿 {{ selectedSeries.writingFinalized }}／{{ selectedSeriesProgress.total }} 篇</span>
+            <span v-else>寫作定稿進度待確認</span>
+            · 已標記待發布 {{ selectedSeriesProgress.ready - selectedSeriesProgress.published }} 篇
+            · 已標記公開 {{ selectedSeriesProgress.published }} 篇
+          </p>
+          <dl v-if="selectedOverview" class="series-context">
+            <dt>下一篇寫作</dt><dd>{{ selectedOverview.next }}</dd>
+            <dt>部落格發布</dt><dd>{{ selectedOverview.publication }}</dd>
+          </dl>
           <p v-if="selectedSeriesStarted" class="lock-note">篇序已鎖定，因為這個系列已開始連載。仍可修改內容，儲存後會重新檢查。</p>
           <p v-else class="muted">拖曳把手或使用上下按鈕調整篇序，儲存系列後才會生效。</p>
           <p v-if="seriesMessage" class="editor-message" aria-live="polite">{{ safeMessage(seriesMessage) }}</p>
@@ -1354,12 +1548,12 @@ onMounted(() => {
             <ol class="series-order">
               <li v-for="(post, index) in section.posts" :key="post.slug" :class="{ 'is-dragging': draggedSeriesPost?.sectionId === section.id && draggedSeriesPost?.index === index, 'is-locked': selectedSeriesStarted }" :draggable="!selectedSeriesStarted" @dragstart="draggedSeriesPost = { sectionId: section.id, index }" @dragend="draggedSeriesPost = undefined" @dragover.prevent @drop.prevent="dropPost(section.id, index)">
                 <span v-if="!selectedSeriesStarted" class="drag-handle" aria-hidden="true">⠿</span>
-                <span v-else class="post-ordinal">{{ index + 1 }}</span>
+                <span class="post-ordinal">{{ seriesOrdinal(seriesManifest, sectionIndex, index) }}</span>
                 <span class="series-post-copy">
                   <strong>{{ post.workingTitle || posts.find(item => item.slug === post.slug)?.title || '未命名文章' }}</strong>
-                  <small>{{ contentStatusLabel(post.status) }}</small>
+                  <small>{{ post.status === 'planned' ? '規劃中' : post.status === 'draft' ? '未列入排程' : contentStatusLabel(post.status) }}</small>
                 </span>
-                <span v-if="!selectedSeriesStarted" class="order-actions" role="group" :aria-label="`調整第 ${index + 1} 篇順序`">
+                <span v-if="!selectedSeriesStarted" class="order-actions" role="group" :aria-label="`調整第 ${seriesOrdinal(seriesManifest, sectionIndex, index)} 篇順序`">
                   <Button type="button" aria-label="往上移" :disabled="index === 0" @click="movePost(section.id, index, -1)">↑</Button>
                   <Button type="button" aria-label="往下移" :disabled="index === section.posts.length - 1" @click="movePost(section.id, index, 1)">↓</Button>
                 </span>
@@ -1379,7 +1573,7 @@ onMounted(() => {
           </div>
           <div class="editor-toolbar">
             <div>
-              <p class="eyebrow">文章編輯</p>
+              <p v-if="currentWriting" class="muted">{{ currentWriting.membership.title }} · 第 {{ currentWriting.number }} 篇</p>
               <h1 id="editor-title">{{ editorTitle }}</h1>
               <p class="save-state" aria-live="polite">
                 {{ saving ? '正在儲存…' : articleDirty ? '有未儲存的修改' : '文章已儲存' }}
@@ -1409,20 +1603,28 @@ onMounted(() => {
               </div>
             </div>
           </div>
+          <div v-if="selectedPost.baseBlobSha" class="article-publication">
+            <span v-if="articleSchedule">排程　{{ articleSchedule }}</span>
+            <span>部落格　{{ publicationMessage ? '查核資料讀取失敗' : pagesSummary?.label ?? (targetState('github_pages') ? publicationStatusLabel(targetState('github_pages')!.status) : '尚無發布紀錄') }}</span>
+            <span>Substack　{{ articleSubstack?.articleStatus ?? '讀取中' }}</span>
+            <a href="#publishing-title" @click.prevent="revealSection('publishing')">發布詳情</a>
+          </div>
           <div class="editor-view-tools">
             <Toolbar class="editor-icon-tools" aria-label="文章編輯工具">
-              <ToolbarButton type="button" class="icon-action" :aria-label="`目前是${editorViewLabel(editorView)}，切換至${editorViewLabel(nextEditorView(editorView))}`" :title="`目前是${editorViewLabel(editorView)}，切換至${editorViewLabel(nextEditorView(editorView))}`" @click="setEditorView(nextEditorView(editorView))">
+              <ToolbarButton id="switch-article-view" type="button" class="icon-action" :aria-label="`目前是${editorViewLabel(editorView)}，切換至${editorViewLabel(nextEditorView(editorView))}`" :title="`目前是${editorViewLabel(editorView)}，切換至${editorViewLabel(nextEditorView(editorView))}`" @click="setEditorView(nextEditorView(editorView))">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path :d="iconPaths[editorView === 'markdown' ? 'eye' : editorView === 'rendered' ? 'split' : 'code']" />
                 </svg>
               </ToolbarButton>
+              <label class="view-caption" for="switch-article-view">切換至{{ editorViewLabel(nextEditorView(editorView)) }}</label>
               <ToolbarButton type="button" class="icon-action" aria-label="插入圖片" title="插入圖片" @click="openMediaLibrary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path :d="iconPaths.image" />
                 </svg>
               </ToolbarButton>
             </Toolbar>
-            <span class="current-view" aria-live="polite">{{ editorViewLabel(editorView) }}</span>
+            <span class="visually-hidden" aria-live="polite">{{ editorViewLabel(editorView) }}</span>
+            <a v-if="websitePreviewAvailable" href="#website-preview" @click.prevent="revealSection('preview')">網站預覽</a>
             <label v-if="editorView === 'split'" class="sync-control">
               <Checkbox :checked="syncScroll" @update:checked="setSyncScroll($event === true)">
                 <CheckboxIndicator aria-hidden="true" />
@@ -1431,8 +1633,8 @@ onMounted(() => {
             </label>
           </div>
           <div v-if="preview.limitations.length" class="limitation" role="alert">
-            {{ preview.limitations[0]?.message }}
-            <a href="#website-preview">前往網站預覽</a>
+            {{ websitePreviewAvailable ? preview.limitations[0]?.message : '部分互動內容無法在即時預覽中顯示。' }}
+            <a v-if="websitePreviewAvailable" href="#website-preview" @click.prevent="revealSection('preview')">前往網站預覽</a>
           </div>
           <Resizable
             class="editor-workspace"
@@ -1460,8 +1662,16 @@ onMounted(() => {
             </ResizablePanel>
           </Resizable>
           <Collapsible class="workspace-settings article-settings" aria-labelledby="article-settings-title">
-            <CollapsibleTrigger id="article-settings-title">文章設定</CollapsibleTrigger>
+            <CollapsibleTrigger id="article-settings-title">{{ currentWriting ? '文章設定與寫作定稿' : '文章設定' }}</CollapsibleTrigger>
             <CollapsiblePanel hidden-until-found>
+              <section v-if="currentWriting" class="settings-section" aria-label="寫作定稿">
+                <div class="settings-section-heading">
+                  <h3>第 {{ currentWriting.number }} 篇</h3>
+                  <p>{{ recoveryConflict ? '請先處理版本衝突。' : articleDirty ? '請先儲存文章。' : '只更新寫作進度，不會排程或發布。' }}</p>
+                </div>
+                <Button type="button" class="secondary-action" :disabled="saving || manualPublishing || articleDirty || !!recoveryConflict || !selectedPost.baseBlobSha"
+                  pending-announcement="處理中" @click="confirmWriting">確認寫作定稿</Button>
+              </section>
               <section class="settings-section" aria-labelledby="basic-settings-title">
                 <div class="settings-section-heading">
                   <h3 id="basic-settings-title">基本資料</h3>
@@ -1487,10 +1697,10 @@ onMounted(() => {
                 <div class="settings-fields">
                   <label>
                     <span>網址代稱</span>
-                    <Input v-model="editorSlug" type="text" :disabled="saving" inputmode="url" pattern="[a-z0-9][a-z0-9-]*" required aria-describedby="article-url-help" />
+                    <Input v-model="editorSlug" type="text" :disabled="saving || plannedDraft" inputmode="url" pattern="[a-z0-9][a-z0-9-]*" required aria-describedby="article-url-help" />
                   </label>
-                  <p id="article-url-help" class="field-help">這是文章網址的最後一段；修改後，文章網址也會改變。</p>
-                  <div role="group" aria-label="文章網址建議">
+                  <p id="article-url-help" class="field-help">{{ plannedDraft ? '沿用系列企劃的網址代稱。' : '這是文章網址的最後一段；修改後，文章網址也會改變。' }}</p>
+                  <div v-if="!plannedDraft" role="group" aria-label="文章網址建議">
                     <Button type="button" class="secondary-action" :disabled="saving || editorSlugSuggestionLoading || !editorTitle.trim()" pending-announcement="處理中" @click="generateEditorSlug">建議網址代稱</Button>
                   </div>
                   <p v-if="editorSlugSuggestionMessage" role="status">{{ safeMessage(editorSlugSuggestionMessage) }}</p>
@@ -1522,7 +1732,7 @@ onMounted(() => {
               </section>
             </CollapsiblePanel>
           </Collapsible>
-          <Collapsible class="workspace-settings" id="website-preview">
+          <Collapsible v-if="websitePreviewAvailable" v-model:open="websitePreviewOpen" class="workspace-settings" id="website-preview">
             <CollapsibleTrigger>檢查網站實際版面</CollapsibleTrigger>
             <CollapsiblePanel hidden-until-found>
               <p>網站預覽會使用目前內容，不會直接公開，也不會先儲存文章。</p>
@@ -1534,15 +1744,14 @@ onMounted(() => {
             </CollapsiblePanel>
           </Collapsible>
           <section class="publishing-center" aria-labelledby="publishing-title">
-            <Collapsible class="workspace-settings">
+            <Collapsible v-model:open="publicationOpen" class="workspace-settings">
               <CollapsibleTrigger id="publishing-title">發布設定與結果</CollapsibleTrigger>
               <CollapsiblePanel hidden-until-found>
-                <p>儲存文章不會直接發布。定稿後，符合條件便會加入排程。</p>
-                <p>{{ contentStatusLabel(selectedPost.status) }} · {{ releaseEstimate(selectedCandidate?.estimatedAt) }}</p>
-                <p>{{ selectedPost.status === 'draft' ? '完成文章後，請確認定稿。' : selectedPost.status === 'published' ? '文章已標記公開，實際結果仍以公開確認紀錄為準。' : eligibilityReason(selectedCandidate?.reason) }}</p>
-                <div v-if="selectedPost.status === 'draft'" role="group" aria-label="定稿操作">
-                  <Button type="button" class="secondary-action" :disabled="saving || !selectedPost.baseBlobSha" pending-announcement="處理中" @click="finalizePost">確認定稿</Button>
-                  <p class="muted">定稿時會一併儲存；新文章請先儲存一次。</p>
+                <p v-if="selectedPost.status === 'draft'">{{ selectedPost.series.length ? '整個系列都標記待發布或已公開後，才會檢查排程資格。' : '標記待發布後，系統會檢查排程資格。' }}</p>
+                <p v-else>{{ articleSchedule ?? '文章已標記公開，請查看下方公開驗證結果。' }}</p>
+                <div v-if="selectedPost.status === 'draft'" role="group" aria-label="待發布操作">
+                  <Button type="button" class="secondary-action" :disabled="saving || !selectedPost.baseBlobSha" pending-announcement="處理中" @click="finalizePost">標記待發布</Button>
+                  <p class="muted">{{ !selectedPost.baseBlobSha ? '請先儲存文章。' : '標記時會一併儲存。符合條件後可自動排程，不會代替 Substack 排程。' }}</p>
                 </div>
                 <Collapsible v-if="selectedPost.status === 'ready'">
                   <CollapsibleTrigger>立即發布這篇文章</CollapsibleTrigger>
@@ -1589,7 +1798,7 @@ onMounted(() => {
                   </article>
 
                 </div>
-                <SubstackStatusPanel v-if="selectedPost.baseBlobSha" :slug="selectedPost.slug" />
+                <SubstackStatusPanel ref="articleSubstack" v-if="selectedPost.baseBlobSha" :slug="selectedPost.slug" />
                 <p v-else class="muted">尚未儲存的文章沒有可查核的平台狀態。</p>
                 <p v-if="publicationMessage" class="editor-message" aria-live="polite">{{ safeMessage(publicationMessage) }}</p>
               </CollapsiblePanel>

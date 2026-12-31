@@ -122,7 +122,7 @@ test('GitHub read client returns repository-derived posts, series, and deploymen
       }],
     }],
   ]);
-  const client = new GitHubAppReadClient({
+  const createClient = () => new GitHubAppReadClient({
     installationTokens: { create: async () => 'server-installation-token' },
     fetch: async (input) => {
       const path = new URL(String(input)).pathname + new URL(String(input)).search;
@@ -130,6 +130,7 @@ test('GitHub read client returns repository-derived posts, series, and deploymen
       return value ? Response.json(value) : Response.json({}, { status: 404 });
     },
   });
+  const client = createClient();
 
   assert.deepEqual(await client.listPosts(), [{
     slug: 'hello', path: 'src/content/posts/hello.md', title: 'Hello', status: 'draft',
@@ -145,6 +146,29 @@ test('GitHub read client returns repository-derived posts, series, and deploymen
   }]);
   assert.match((await client.listSeries())[0]?.source ?? '', /slug: notes[\s\S]*slug: hello/);
   assert.equal((await client.getSeries('notes'))?.baseCommitSha, 'commit-main');
+  assert.equal((await client.getSeries('notes', true))?.writingFinalized, undefined);
+  const blob = responses.get('/repos/gcake119/gcake-dev/git/blobs/series-blob') as {content:string};
+  const original = blob.content;
+  for (const [field, allowed] of [['',false], ['releaseAuthorized: false',false],
+    ['releaseAuthorized: "true"',false], ['releaseAuthorized: true',true]] as const) {
+    blob.content = Buffer.from(Buffer.from(original,'base64').toString() + field).toString('base64');
+    assert.equal((await createClient().releaseSnapshot()).series[0].releaseAuthorized, allowed);
+  }
+  blob.content = original;
+  const tree = responses.get('/repos/gcake119/gcake-dev/git/trees/tree-main?recursive=1') as {tree: unknown[]};
+  tree.tree.push({path:'docs/editorial/notes/progress-and-handoff.md', type:'blob', sha:'handoff'});
+  const unavailable = await createClient().getSeries("notes", true);
+  assert.equal(unavailable?.writingFinalized, undefined);
+  assert.equal(unavailable?.postCount, 1);
+  for (const [line, expected] of [['1', 1], ['0', 0], ['2', undefined], ['未知', undefined]] as const) {
+    responses.set('/repos/gcake119/gcake-dev/git/blobs/handoff', {encoding:'base64',
+      content:Buffer.from(`## 目前總覽\n- 已討論並正式定稿：${line} 篇。\n## 歷史\n- 已討論並正式定稿：0 篇。`).toString('base64')});
+    const detail = await createClient().getSeries('notes', true);
+    assert.equal(detail?.writingFinalized, expected);
+    assert.equal((await createClient().listSeries(true))[0]?.writingFinalized, expected);
+    assert.equal((await createClient().listSeries())[0]?.writingFinalized, undefined);
+    assert.equal(detail?.source, (await client.getSeries('notes'))?.source);
+  }
   assert.deepEqual(await client.getLatestDeployment(), {
     state: 'deployed', commitSha: 'commit-main', startedAt: '2026-09-28T01:00:00Z',
     completedAt: '2026-09-28T01:05:00Z',

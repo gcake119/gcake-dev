@@ -51,6 +51,8 @@ test('Session contract exposes owner identity and CSRF token without provider cr
     csrfToken: 'csrf-token',
   };
   assert.equal(isSessionResponse(session), true);
+  assert.equal(isSessionResponse({...session, websitePreviewAvailable:true}), true);
+  assert.equal(isSessionResponse({...session, websitePreviewAvailable:'false'}), false);
   assert.equal('installationToken' in session, false);
   assert.equal(isSessionResponse({ authenticated: false }), true);
 });

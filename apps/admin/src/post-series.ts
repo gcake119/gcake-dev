@@ -6,10 +6,15 @@ export type SeriesFilter = 'all' | 'standalone' | string;
 export function filterPostsBySeries(
   posts: readonly PostSummary[],
   filter: SeriesFilter,
+  query = '',
 ): readonly PostSummary[] {
-  if (filter === 'all') return posts;
-  if (filter === 'standalone') return posts.filter((post) => post.series.length === 0);
-  return posts.filter((post) => post.series.some((membership) => membership.slug === filter));
+  const term = query.trim().toLowerCase();
+  return posts.filter(post => {
+    const matchesSeries = filter === 'all' || (filter === 'standalone'
+      ? post.series.length === 0 : post.series.some(item => item.slug === filter));
+    return matchesSeries && (!term || [post.title, post.slug, ...post.series.map(item => item.title)]
+      .some(value => value.toLowerCase().includes(term)));
+  });
 }
 
 export function standalonePosts(
@@ -28,9 +33,10 @@ export function standalonePosts(
   return posts.filter((post) => !referenced.has(post.slug));
 }
 
-export function createStandaloneSource(title: string): string {
+export function createDraftSource(title: string, series?: string): string {
   return YAML.stringify({
     title: title.trim(),
+    ...(series ? { series } : {}),
     status: 'draft',
     topics: [],
     distribution: { mode: 'full' },
